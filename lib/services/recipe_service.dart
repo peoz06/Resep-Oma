@@ -21,6 +21,11 @@ typedef RecipePage = ({
   DocumentSnapshot<Map<String, dynamic>>? next,
 });
 
+typedef FavoritePage = ({
+  Map<String, DateTime> dates,
+  DocumentSnapshot<Map<String, dynamic>>? next,
+});
+
 typedef AdminPage<T> = ({
   List<T> items,
   DocumentSnapshot<Map<String, dynamic>>? next,
@@ -94,6 +99,23 @@ class RecipeService {
     try {
       return await query.get().timeout(_readTimeout);
     } on TimeoutException {
+      return await query.get(const GetOptions(source: Source.cache));
+    }
+  }
+
+  /// Baca query terbaru dari server agar perubahan lintas perangkat langsung
+  /// terlihat; jatuh ke cache lokal bila offline atau timeout.
+  static Future<QuerySnapshot<Map<String, dynamic>>> _readFresh(
+    Query<Map<String, dynamic>> query,
+  ) async {
+    try {
+      return await query
+          .get(const GetOptions(source: Source.server))
+          .timeout(_readTimeout);
+    } on TimeoutException {
+      return await query.get(const GetOptions(source: Source.cache));
+    } on FirebaseException catch (e) {
+      if (e.code != 'unavailable') rethrow;
       return await query.get(const GetOptions(source: Source.cache));
     }
   }
@@ -205,12 +227,31 @@ class RecipeService {
     return _decodeRecipe(doc);
   }
 
-  static Future<List<Recipe>> fetchOwnRecipes(String uid) async {
-    if (!isReady) return const [];
-    final snap = await _read(_recipes.where('authorId', isEqualTo: uid));
-    final docs = snap.docs.toList()..sort(_newestFirst);
-    return docs.map(_decodeRecipe).whereType<Recipe>().toList();
+  /// Ambil satu halaman resep milik [uid], dibatasi per [_pageSize].
+  static Future<RecipePage> fetchOwnRecipesPage(
+    String uid, {
+    DocumentSnapshot<Map<String, dynamic>>? after,
+  }) async {
+    if (!isReady) return (recipes: const <Recipe>[], next: null);
+    var query = _recipes
+        .where('authorId', isEqualTo: uid)
+        .orderBy(FieldPath.documentId)
+        .limit(_pageSize);
+    if (after != null) query = query.startAfterDocument(after);
+    final snap = await _readFresh(query);
+    final docs = snap.docs;
+    final sorted = docs.toList()..sort(_newestFirst);
+    return (
+      recipes: sorted.map(_decodeRecipe).whereType<Recipe>().toList(),
+      next: docs.length == _pageSize ? docs.last : null,
+    );
   }
+
+  static Future<List<Recipe>> fetchOwnRecipes(String uid) async =>
+      (await fetchOwnRecipesPage(uid)).recipes;
+
+  static Future<int?> countOwnRecipes(String uid) async =>
+      isReady ? _countAdminDocuments(_recipes.where('authorId', isEqualTo: uid)) : null;
 
   static Future<List<Recipe>> fetchRecipesById(Iterable<String> ids) async {
     if (!isReady) return const [];
@@ -281,7 +322,10 @@ class RecipeService {
                   message: 'Anda hanya bisa mengedit resep sendiri.');
             }
           }
-          transaction.update(ref, data);
+          transaction.update(ref, {
+            ...data,
+            'verified': false,
+          });
           return const ServiceResult(
               ok: true, message: 'Perubahan resep berhasil disimpan.');
         });
@@ -406,14 +450,60 @@ class RecipeService {
 
   static String _favId(String uid, String recipeId) => '${uid}__$recipeId';
 
-  static Future<Map<String, DateTime>> fetchFavoriteDates(String uid) async {
+  /// Ambil satu halaman metadata favorit milik [uid] dari server.
+  static Future<FavoritePage> fetchFavoriteDatesPage(
+    String uid, {
+    DocumentSnapshot<Map<String, dynamic>>? after,
+  }) async {
+    if (!isReady) return (dates: const <String, DateTime>{}, next: null);
+    var query = _favorites
+        .where('uid', isEqualTo: uid)
+        .orderBy(FieldPath.documentId)
+        .limit(_pageSize);
+    if (after != null) query = query.startAfterDocument(after);
+    final snap = await _readFresh(query);
+    final docs = snap.docs;
+    return (
+      dates: {
+        for (final doc in docs)
+          if (doc.data() case {'recipeId': String id})
+            id: DateTime.fromMillisecondsSinceEpoch(_createdAtOf(doc)),
+      },
+      next: docs.length == _pageSize ? docs.last : null,
+    );
+  }
+
+  /// Baca status favorit untuk daftar [recipeIds] tertentu (hemat kuota baca),
+  /// atau halaman pertama jika [recipeIds] tidak diberikan.
+  static Future<Map<String, DateTime>> fetchFavoriteDates(
+    String uid, {
+    Iterable<String>? recipeIds,
+  }) async {
     if (!isReady) return const {};
-    final snap = await _read(_favorites.where('uid', isEqualTo: uid));
-    return {
-      for (final doc in snap.docs)
-        if (doc.data() case {'recipeId': String id})
-          id: DateTime.fromMillisecondsSinceEpoch(_createdAtOf(doc)),
-    };
+    if (recipeIds == null) {
+      return (await fetchFavoriteDatesPage(uid)).dates;
+    }
+    final ids = recipeIds.toSet().toList();
+    if (ids.isEmpty) return const {};
+    final result = <String, DateTime>{};
+    for (var start = 0; start < ids.length; start += 30) {
+      final favIds = ids
+          .skip(start)
+          .take(30)
+          .map((recipeId) => _favId(uid, recipeId))
+          .toList();
+      final snap = await _readFresh(
+        _favorites
+            .where('uid', isEqualTo: uid)
+            .where(FieldPath.documentId, whereIn: favIds),
+      );
+      for (final doc in snap.docs) {
+        if (doc.data() case {'recipeId': String id}) {
+          result[id] = DateTime.fromMillisecondsSinceEpoch(_createdAtOf(doc));
+        }
+      }
+    }
+    return result;
   }
 
   /// Tambah/hapus favorit. Mengembalikan status favorit TERBARU, atau null
@@ -442,10 +532,44 @@ class RecipeService {
     }
   }
 
-  static Future<Set<String>> fetchLikedIds(String uid) async {
+  /// Baca status suka untuk daftar [recipeIds] tertentu (hemat kuota baca),
+  /// atau halaman pertama jika [recipeIds] tidak diberikan.
+  static Future<Set<String>> fetchLikedIds(
+    String uid, {
+    Iterable<String>? recipeIds,
+  }) async {
     if (!isReady) return const {};
-    final snap = await _read(_likes.where('uid', isEqualTo: uid));
-    return snap.docs.map((d) => d.data()['recipeId']).whereType<String>().toSet();
+    if (recipeIds == null) {
+      final snap = await _readFresh(
+        _likes
+            .where('uid', isEqualTo: uid)
+            .orderBy(FieldPath.documentId)
+            .limit(_pageSize),
+      );
+      return snap.docs
+          .map((d) => d.data()['recipeId'])
+          .whereType<String>()
+          .toSet();
+    }
+    final ids = recipeIds.toSet().toList();
+    if (ids.isEmpty) return const {};
+    final liked = <String>{};
+    for (var start = 0; start < ids.length; start += 30) {
+      final likeIds = ids
+          .skip(start)
+          .take(30)
+          .map((recipeId) => _favId(uid, recipeId))
+          .toList();
+      final snap = await _readFresh(
+        _likes
+            .where('uid', isEqualTo: uid)
+            .where(FieldPath.documentId, whereIn: likeIds),
+      );
+      liked.addAll(
+        snap.docs.map((d) => d.data()['recipeId']).whereType<String>(),
+      );
+    }
+    return liked;
   }
 
   /// Like dan angka pada resep selalu diubah dalam satu transaksi.

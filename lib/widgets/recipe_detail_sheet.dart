@@ -176,92 +176,105 @@ class _RecipeDetailSheetState extends State<RecipeDetailSheet> {
 
     await showDialog<void>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Laporkan Resep', style: TextStyle(fontSize: 16)),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Resep: ${widget.recipe.title}',
-              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
-            ),
-            const SizedBox(height: 8),
-            const Text(
-              'Jelaskan masalah resep ini (bahan salah, foto tidak sesuai, dsb):',
-              style: TextStyle(color: AppColors.secondary, fontSize: 12),
-            ),
-            const SizedBox(height: 8),
-            TextField(
-              controller: reasonCtrl,
-              maxLines: 3,
-              maxLength: RecipeService.maxReportReason,
-              decoration: const InputDecoration(
-                hintText: 'Tuliskan alasan laporan Anda...',
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) => AlertDialog(
+          title: const Text('Laporkan Resep', style: TextStyle(fontSize: 16)),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Resep: ${widget.recipe.title}',
+                style:
+                    const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
               ),
+              const SizedBox(height: 8),
+              Text(
+                'Jelaskan masalah resep ini (bahan salah, foto tidak sesuai, dsb):',
+                style:
+                    TextStyle(color: dialogContext.colors.secondary, fontSize: 12),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: reasonCtrl,
+                maxLines: 3,
+                maxLength: RecipeService.maxReportReason,
+                decoration: const InputDecoration(
+                  hintText: 'Tuliskan alasan laporan Anda...',
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: _submittingReport
+                  ? null
+                  : () => Navigator.pop(dialogContext),
+              child: const Text('Batal'),
+            ),
+            ElevatedButton(
+              onPressed: _submittingReport
+                  ? null
+                  : () async {
+                      if (_submittingReport) return;
+                      final reason = reasonCtrl.text.trim();
+                      if (reason.isEmpty) {
+                        widget.onShowToast?.call('Mohon isi alasan laporan.');
+                        return;
+                      }
+                      if (widget.currentUserId == null) {
+                        Navigator.pop(dialogContext);
+                        widget.onShowToast?.call(
+                            'Masuk akun terlebih dahulu untuk melaporkan resep.');
+                        return;
+                      }
+                      setState(() => _submittingReport = true);
+                      setDialogState(() {});
+
+                      if (!RecipeService.isReady) {
+                        setState(() => _submittingReport = false);
+                        if (dialogContext.mounted) Navigator.pop(dialogContext);
+                        widget.onShowToast?.call(
+                          'Laporan hanya tersedia saat terhubung ke database. Silakan coba lagi.',
+                        );
+                        return;
+                      }
+
+                      final res = await RecipeService.submitReport(
+                        reporterId: widget.currentUserId!,
+                        recipeId: widget.recipe.id,
+                        reason: reason,
+                      );
+
+                      if (!mounted) return;
+                      setState(() => _submittingReport = false);
+                      if (dialogContext.mounted) {
+                        setDialogState(() {});
+                        Navigator.pop(dialogContext);
+                      }
+                      widget.onShowToast?.call(
+                        res.message.isEmpty
+                            ? 'Gagal mengirim laporan.'
+                            : res.message,
+                      );
+                    },
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.primary,
+                foregroundColor: Colors.white,
+              ),
+              child: _submittingReport
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
+                    )
+                  : const Text('Kirim Laporan'),
             ),
           ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Batal'),
-          ),
-          ElevatedButton(
-            onPressed: _submittingReport
-                ? null
-                : () async {
-                    if (_submittingReport) return;
-                    final reason = reasonCtrl.text.trim();
-                    if (reason.isEmpty) {
-                      widget.onShowToast?.call('Mohon isi alasan laporan.');
-                      return;
-                    }
-                    if (widget.currentUserId == null) {
-                      Navigator.pop(context);
-                      widget.onShowToast?.call('Masuk akun terlebih dahulu untuk melaporkan resep.');
-                      return;
-                    }
-                    setState(() => _submittingReport = true);
-
-                    if (!RecipeService.isReady) {
-                      setState(() => _submittingReport = false);
-                      if (context.mounted) Navigator.pop(context);
-                      widget.onShowToast?.call(
-                        'Laporan hanya tersedia saat terhubung ke database. Silakan coba lagi.',
-                      );
-                      return;
-                    }
-
-                    final res = await RecipeService.submitReport(
-                      reporterId: widget.currentUserId!,
-                      recipeId: widget.recipe.id,
-                      reason: reason,
-                    );
-
-                    if (!mounted) return;
-                    setState(() => _submittingReport = false);
-                    if (context.mounted) Navigator.pop(context);
-                    widget.onShowToast?.call(
-                      res.message.isEmpty ? 'Gagal mengirim laporan.' : res.message,
-                    );
-                  },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.primary,
-              foregroundColor: Colors.white,
-            ),
-            child: _submittingReport
-                ? const SizedBox(
-                    width: 16,
-                    height: 16,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: Colors.white,
-                    ),
-                  )
-                : const Text('Kirim Laporan'),
-          ),
-        ],
       ),
     );
     reasonCtrl.dispose();
@@ -270,6 +283,7 @@ class _RecipeDetailSheetState extends State<RecipeDetailSheet> {
   @override
   Widget build(BuildContext context) {
     final recipe = widget.recipe;
+    final colors = context.colors;
 
     return DraggableScrollableSheet(
       initialChildSize: 0.9,
@@ -277,9 +291,9 @@ class _RecipeDetailSheetState extends State<RecipeDetailSheet> {
       maxChildSize: 0.95,
       builder: (context, scrollController) {
         return Container(
-          decoration: const BoxDecoration(
-            color: AppColors.surface,
-            borderRadius: BorderRadius.vertical(top: Radius.circular(32)),
+          decoration: BoxDecoration(
+            color: colors.surface,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
           ),
           child: Column(
             children: [
@@ -287,9 +301,10 @@ class _RecipeDetailSheetState extends State<RecipeDetailSheet> {
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
-                decoration: const BoxDecoration(
-                  color: AppColors.inverseSurface,
-                  borderRadius: BorderRadius.vertical(top: Radius.circular(32)),
+                decoration: BoxDecoration(
+                  color: context.platterSurface,
+                  borderRadius:
+                      const BorderRadius.vertical(top: Radius.circular(32)),
                 ),
                 child: Column(
                   children: [
@@ -309,60 +324,87 @@ class _RecipeDetailSheetState extends State<RecipeDetailSheet> {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         IconButton(
+                          tooltip: 'Tutup detail resep',
                           onPressed: () => Navigator.pop(context),
-                          icon: const Icon(Icons.arrow_back, color: Colors.white),
+                          icon:
+                              const Icon(Icons.arrow_back, color: Colors.white),
                           style: IconButton.styleFrom(
                             backgroundColor: Colors.white12,
                           ),
                         ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                          decoration: BoxDecoration(
-                            color: Colors.white12,
-                            borderRadius: BorderRadius.circular(20),
-                          ),
-                          child: Text(
-                            recipe.category,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
+                        const SizedBox(width: 6),
+                        Flexible(
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 14, vertical: 6),
+                            decoration: BoxDecoration(
+                              color: Colors.white12,
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            child: Text(
+                              recipe.category,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                              ),
                             ),
                           ),
                         ),
-                        IconButton(
-                          onPressed: () async {
-                            final favorite = await widget.onToggleFavorite();
-                            if (mounted && favorite != null) {
-                              setState(() => recipe.isFavorite = favorite);
-                            }
-                          },
-                          icon: Icon(
-                            recipe.isFavorite ? Icons.favorite : Icons.favorite_border,
-                            color: recipe.isFavorite ? const Color(0xFFFF4D6D) : Colors.white,
-                          ),
-                          tooltip: 'Simpan ke favorit',
-                          style: IconButton.styleFrom(
-                            backgroundColor: Colors.white12,
-                          ),
-                        ),
-                        IconButton(
-                          onPressed: _working ? null : _toggleLike,
-                          icon: Icon(recipe.isLiked ? Icons.thumb_up : Icons.thumb_up_outlined,
-                              color: recipe.isLiked ? AppColors.primaryFixedDim : Colors.white),
-                          tooltip: 'Suka',
-                        ),
-                        IconButton(
-                          onPressed: () async {
-                            await Clipboard.setData(ClipboardData(
-                              text: '${recipe.title} — oleh ${recipe.author}\n'
-                                  'Bahan: ${recipe.ingredients.map((i) => '${i.name} ${i.amount}').join(', ')}\n'
-                                  'Kode resep: ${recipe.code}',
-                            ));
-                            widget.onShowToast?.call('Ringkasan resep disalin. Siap dibagikan.');
-                          },
-                          icon: const Icon(Icons.share_outlined, color: Colors.white),
-                          tooltip: 'Salin untuk dibagikan',
+                        const SizedBox(width: 6),
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            IconButton(
+                              onPressed: () async {
+                                final favorite =
+                                    await widget.onToggleFavorite();
+                                if (mounted && favorite != null) {
+                                  setState(() => recipe.isFavorite = favorite);
+                                }
+                              },
+                              icon: Icon(
+                                recipe.isFavorite
+                                    ? Icons.favorite
+                                    : Icons.favorite_border,
+                                color: recipe.isFavorite
+                                    ? const Color(0xFFFF4D6D)
+                                    : Colors.white,
+                              ),
+                              tooltip: 'Simpan ke favorit',
+                              style: IconButton.styleFrom(
+                                backgroundColor: Colors.white12,
+                              ),
+                            ),
+                            IconButton(
+                              onPressed: _working ? null : _toggleLike,
+                              icon: Icon(
+                                  recipe.isLiked
+                                      ? Icons.thumb_up
+                                      : Icons.thumb_up_outlined,
+                                  color: recipe.isLiked
+                                      ? AppColors.primaryFixedDim
+                                      : Colors.white),
+                              tooltip: 'Suka',
+                            ),
+                            IconButton(
+                              onPressed: () async {
+                                await Clipboard.setData(ClipboardData(
+                                  text:
+                                      '${recipe.title} — oleh ${recipe.author}\n'
+                                      'Bahan: ${recipe.ingredients.map((i) => '${i.name} ${i.amount}').join(', ')}\n'
+                                      'Kode resep: ${recipe.code}',
+                                ));
+                                widget.onShowToast?.call(
+                                    'Ringkasan resep disalin. Siap dibagikan.');
+                              },
+                              icon: const Icon(Icons.share_outlined,
+                                  color: Colors.white),
+                              tooltip: 'Salin untuk dibagikan',
+                            ),
+                          ],
                         ),
                       ],
                     ),
@@ -450,22 +492,26 @@ class _RecipeDetailSheetState extends State<RecipeDetailSheet> {
                     Text(
                       recipe.description,
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                            color: AppColors.onSurfaceVariant,
+                            color: colors.onSurfaceVariant,
                             height: 1.5,
                           ),
                     ),
                     if (recipe.secondaryImages?.isNotEmpty == true) ...[
                       const SizedBox(height: 12),
-                      SizedBox(height: 100, child: ListView.separated(
-                        scrollDirection: Axis.horizontal,
-                        itemCount: recipe.secondaryImages!.length,
-                        separatorBuilder: (_, index) => const SizedBox(width: 8),
-                        itemBuilder: (context, index) => AppCachedImage(
-                          imageUrl: recipe.secondaryImages![index],
-                          width: 100, height: 100,
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                      )),
+                      SizedBox(
+                          height: 100,
+                          child: ListView.separated(
+                            scrollDirection: Axis.horizontal,
+                            itemCount: recipe.secondaryImages!.length,
+                            separatorBuilder: (_, index) =>
+                                const SizedBox(width: 8),
+                            itemBuilder: (context, index) => AppCachedImage(
+                              imageUrl: recipe.secondaryImages![index],
+                              width: 100,
+                              height: 100,
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                          )),
                     ],
                     const SizedBox(height: 20),
 
@@ -473,7 +519,7 @@ class _RecipeDetailSheetState extends State<RecipeDetailSheet> {
                     Container(
                       padding: const EdgeInsets.all(16),
                       decoration: BoxDecoration(
-                        color: AppColors.surfaceContainerLowest,
+                        color: colors.surfaceContainerLowest,
                         borderRadius: BorderRadius.circular(24),
                         boxShadow: [
                           BoxShadow(
@@ -490,24 +536,27 @@ class _RecipeDetailSheetState extends State<RecipeDetailSheet> {
                             children: [
                               Row(
                                 children: [
-                                  const Icon(Icons.kitchen, color: AppColors.primary, size: 20),
+                                  Icon(Icons.kitchen,
+                                      color: colors.primary, size: 20),
                                   const SizedBox(width: 8),
                                   Text(
                                     'Bahan-Bahan',
-                                    style: Theme.of(context).textTheme.headlineSmall,
+                                    style:
+                                        Theme.of(context).textTheme.headlineSmall,
                                   ),
                                 ],
                               ),
                               Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 10, vertical: 4),
                                 decoration: BoxDecoration(
-                                  color: AppColors.primaryFixed,
+                                  color: context.primaryBadgeBg,
                                   borderRadius: BorderRadius.circular(12),
                                 ),
                                 child: Text(
                                   '${recipe.ingredients.length} Bahan',
-                                  style: const TextStyle(
-                                    color: AppColors.primary,
+                                  style: TextStyle(
+                                    color: context.primaryBadgeFg,
                                     fontSize: 11,
                                     fontWeight: FontWeight.bold,
                                   ),
@@ -517,7 +566,8 @@ class _RecipeDetailSheetState extends State<RecipeDetailSheet> {
                           ),
                           const SizedBox(height: 12),
                           ...recipe.ingredients.map((ing) {
-                            final isChecked = _checkedIngredients.contains(ing.id);
+                            final isChecked =
+                                _checkedIngredients.contains(ing.id);
                             return InkWell(
                               onTap: () {
                                 setState(() {
@@ -531,9 +581,10 @@ class _RecipeDetailSheetState extends State<RecipeDetailSheet> {
                               borderRadius: BorderRadius.circular(12),
                               child: Container(
                                 margin: const EdgeInsets.only(bottom: 8),
-                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 12, vertical: 10),
                                 decoration: BoxDecoration(
-                                  color: AppColors.surfaceContainerLow,
+                                  color: colors.surfaceContainerLow,
                                   borderRadius: BorderRadius.circular(12),
                                 ),
                                 child: Row(
@@ -542,7 +593,9 @@ class _RecipeDetailSheetState extends State<RecipeDetailSheet> {
                                       isChecked
                                           ? Icons.check_circle
                                           : Icons.radio_button_unchecked,
-                                      color: isChecked ? AppColors.primary : AppColors.outline,
+                                      color: isChecked
+                                          ? colors.primary
+                                          : colors.outline,
                                       size: 20,
                                     ),
                                     const SizedBox(width: 10),
@@ -554,17 +607,18 @@ class _RecipeDetailSheetState extends State<RecipeDetailSheet> {
                                               ? TextDecoration.lineThrough
                                               : TextDecoration.none,
                                           color: isChecked
-                                              ? AppColors.secondary
-                                              : AppColors.onSurface,
+                                              ? colors.secondary
+                                              : colors.onSurface,
                                           fontSize: 14,
                                           fontWeight: FontWeight.w500,
                                         ),
                                       ),
                                     ),
+                                    const SizedBox(width: 8),
                                     Text(
                                       ing.amount,
-                                      style: const TextStyle(
-                                        color: AppColors.primary,
+                                      style: TextStyle(
+                                        color: context.primaryBadgeFg,
                                         fontWeight: FontWeight.w600,
                                         fontSize: 12,
                                       ),
@@ -583,7 +637,7 @@ class _RecipeDetailSheetState extends State<RecipeDetailSheet> {
                     Container(
                       padding: const EdgeInsets.all(16),
                       decoration: BoxDecoration(
-                        color: AppColors.surfaceContainerLowest,
+                        color: colors.surfaceContainerLowest,
                         borderRadius: BorderRadius.circular(24),
                         boxShadow: [
                           BoxShadow(
@@ -600,18 +654,20 @@ class _RecipeDetailSheetState extends State<RecipeDetailSheet> {
                             children: [
                               Row(
                                 children: [
-                                  const Icon(Icons.format_list_numbered,
-                                      color: AppColors.primary, size: 20),
+                                  Icon(Icons.format_list_numbered,
+                                      color: colors.primary, size: 20),
                                   const SizedBox(width: 8),
                                   Text(
                                     'Langkah Memasak',
-                                    style: Theme.of(context).textTheme.headlineSmall,
+                                    style:
+                                        Theme.of(context).textTheme.headlineSmall,
                                   ),
                                 ],
                               ),
                               Text(
                                 '${recipe.steps.length} Tahapan',
-                                style: const TextStyle(color: AppColors.secondary, fontSize: 12),
+                                style: TextStyle(
+                                    color: colors.secondary, fontSize: 12),
                               ),
                             ],
                           ),
@@ -646,25 +702,26 @@ class _RecipeDetailSheetState extends State<RecipeDetailSheet> {
                                     child: Container(
                                       padding: const EdgeInsets.all(12),
                                       decoration: BoxDecoration(
-                                        color: AppColors.surfaceContainerLow,
+                                        color: colors.surfaceContainerLow,
                                         borderRadius: BorderRadius.circular(16),
                                       ),
                                       child: Column(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
                                         children: [
                                           Text(
                                             step.title,
-                                            style: const TextStyle(
+                                            style: TextStyle(
                                               fontWeight: FontWeight.bold,
                                               fontSize: 14,
-                                              color: AppColors.onSurface,
+                                              color: colors.onSurface,
                                             ),
                                           ),
                                           const SizedBox(height: 4),
                                           Text(
                                             step.description,
-                                            style: const TextStyle(
-                                              color: AppColors.onSurfaceVariant,
+                                            style: TextStyle(
+                                              color: colors.onSurfaceVariant,
                                               fontSize: 13,
                                               height: 1.4,
                                             ),
@@ -755,10 +812,11 @@ class _RecipeDetailSheetState extends State<RecipeDetailSheet> {
                     // Report Recipe Link
                     TextButton.icon(
                       onPressed: _reportDialog,
-                      icon: const Icon(Icons.flag_outlined, size: 16, color: AppColors.error),
-                      label: const Text(
+                      icon: Icon(Icons.flag_outlined,
+                          size: 16, color: colors.error),
+                      label: Text(
                         'Laporkan Resep ini',
-                        style: TextStyle(color: AppColors.error, fontSize: 12),
+                        style: TextStyle(color: colors.error, fontSize: 12),
                       ),
                     ),
                     const SizedBox(height: 10),

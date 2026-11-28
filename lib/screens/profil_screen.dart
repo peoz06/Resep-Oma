@@ -26,6 +26,8 @@ class ProfilScreen extends StatefulWidget {
   final ValueChanged<String>? onShowToast;
   final bool darkMode;
   final ValueChanged<bool>? onToggleDarkMode;
+  final VoidCallback? onLoadMore;
+  final bool loadingMore;
 
   /// (nama, email, profil Firestore hasil penyimpanan — null bila tamu)
   final void Function(String name, String email, AppUser? updatedUser)?
@@ -52,6 +54,8 @@ class ProfilScreen extends StatefulWidget {
     this.onShowToast,
     this.darkMode = false,
     this.onToggleDarkMode,
+    this.onLoadMore,
+    this.loadingMore = false,
   });
 
   @override
@@ -63,6 +67,7 @@ class _ProfilScreenState extends State<ProfilScreen> {
   late String _email;
   bool _sortLatest = true;
   Future<(int, int)>? _followCounts;
+  Future<Map<String, dynamic>?>? _draftFuture;
 
   @override
   void initState() {
@@ -71,6 +76,7 @@ class _ProfilScreenState extends State<ProfilScreen> {
     _email = widget.isLoggedIn ? widget.userEmail : 'Belum masuk akun';
     if (widget.userId != null) {
       _followCounts = RecipeService.followCounts(widget.userId!);
+      _draftFuture = RecipeService.fetchDraft(widget.userId!);
     }
   }
 
@@ -79,7 +85,11 @@ class _ProfilScreenState extends State<ProfilScreen> {
     super.didUpdateWidget(oldWidget);
     if (widget.userId != oldWidget.userId) {
       _followCounts = widget.userId == null
-          ? null : RecipeService.followCounts(widget.userId!);
+          ? null
+          : RecipeService.followCounts(widget.userId!);
+      _draftFuture = widget.userId == null
+          ? null
+          : RecipeService.fetchDraft(widget.userId!);
     }
     if (widget.isLoggedIn != oldWidget.isLoggedIn ||
         widget.userName != oldWidget.userName ||
@@ -289,6 +299,7 @@ class _ProfilScreenState extends State<ProfilScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.colors;
     final myRecipes = widget.isLoggedIn
         ? widget.recipes.where((r) => r.isMyRecipe).toList()
         : <Recipe>[];
@@ -297,52 +308,59 @@ class _ProfilScreenState extends State<ProfilScreen> {
       myRecipes.sort((a, b) => b.likesCount.compareTo(a.likesCount));
     }
 
-    return ListView(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+    final header = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         // Profile Header
         Row(
           children: [
             if (widget.isLoggedIn)
-              GestureDetector(
-                onTap: _changeAvatar,
-                child: Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    widget.userAvatar?.isNotEmpty == true
-                        ? AppCachedImage(
-                            imageUrl: widget.userAvatar!, width: 72,
-                            height: 72, isCircle: true)
-                        : const CircleAvatar(radius: 36,
-                            child: Icon(Icons.person_outline, size: 36)),
-                    Positioned(
-                      right: -2,
-                      bottom: -2,
-                      child: Container(
-                        padding: const EdgeInsets.all(5),
-                        decoration: BoxDecoration(
-                          color: AppColors.primary,
-                          shape: BoxShape.circle,
-                          border:
-                              Border.all(color: AppColors.surface, width: 2),
+              Tooltip(
+                message: 'Ubah foto profil',
+                child: GestureDetector(
+                  onTap: _changeAvatar,
+                  child: Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      widget.userAvatar?.isNotEmpty == true
+                          ? AppCachedImage(
+                              imageUrl: widget.userAvatar!,
+                              width: 72,
+                              height: 72,
+                              isCircle: true)
+                          : CircleAvatar(
+                              radius: 36,
+                              backgroundColor: colors.surfaceContainerHigh,
+                              child: Icon(Icons.person_outline,
+                                  size: 36, color: colors.secondary)),
+                      Positioned(
+                        right: -2,
+                        bottom: -2,
+                        child: Container(
+                          padding: const EdgeInsets.all(5),
+                          decoration: BoxDecoration(
+                            color: AppColors.primary,
+                            shape: BoxShape.circle,
+                            border: Border.all(color: colors.surface, width: 2),
+                          ),
+                          child: const Icon(Icons.camera_alt,
+                              color: Colors.white, size: 12),
                         ),
-                        child: const Icon(Icons.camera_alt,
-                            color: Colors.white, size: 12),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               )
             else
               Container(
                 width: 72,
                 height: 72,
-                decoration: const BoxDecoration(
-                  color: AppColors.surfaceContainerHigh,
+                decoration: BoxDecoration(
+                  color: colors.surfaceContainerHigh,
                   shape: BoxShape.circle,
                 ),
-                child: const Icon(Icons.person_outline,
-                    size: 36, color: AppColors.secondary),
+                child: Icon(Icons.person_outline,
+                    size: 36, color: colors.secondary),
               ),
             const SizedBox(width: 16),
             Expanded(
@@ -350,19 +368,24 @@ class _ProfilScreenState extends State<ProfilScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(_name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: Theme.of(context).textTheme.headlineMedium),
                   Text(_email,
-                      style: const TextStyle(
-                          color: AppColors.onSurfaceVariant, fontSize: 13)),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                          color: colors.onSurfaceVariant, fontSize: 13)),
                 ],
               ),
             ),
             if (widget.isAdmin)
               IconButton(
+                tooltip: 'Buka panel admin',
                 onPressed: widget.onNavigateToAdmin,
-                icon: const Icon(Icons.settings, color: AppColors.onSurface),
+                icon: Icon(Icons.settings, color: colors.onSurface),
                 style: IconButton.styleFrom(
-                    backgroundColor: AppColors.surfaceContainer),
+                    backgroundColor: colors.surfaceContainer),
               ),
           ],
         ),
@@ -372,12 +395,12 @@ class _ProfilScreenState extends State<ProfilScreen> {
         if (widget.isLoggedIn)
           OutlinedButton.icon(
             onPressed: _editProfileDialog,
-            icon: const Icon(Icons.edit, size: 16, color: AppColors.onSurface),
-            label: const Text('Edit Profil',
+            icon: Icon(Icons.edit, size: 16, color: colors.onSurface),
+            label: Text('Edit Profil',
                 style: TextStyle(
-                    color: AppColors.onSurface, fontWeight: FontWeight.bold)),
+                    color: colors.onSurface, fontWeight: FontWeight.bold)),
             style: OutlinedButton.styleFrom(
-              backgroundColor: AppColors.surfaceContainerHigh,
+              backgroundColor: colors.surfaceContainerHigh,
               side: BorderSide.none,
               padding: const EdgeInsets.symmetric(vertical: 12),
               shape: RoundedRectangleBorder(
@@ -389,18 +412,23 @@ class _ProfilScreenState extends State<ProfilScreen> {
             onPressed: widget.onLogin,
             icon: const Icon(Icons.login, size: 18),
             label: const Text('Masuk / Daftar'),
-        ),
-        if (widget.isLoggedIn && widget.userId != null &&
+          ),
+        if (widget.isLoggedIn &&
+            widget.userId != null &&
             AuthService.firebaseUser?.emailVerified == false) ...[
           const SizedBox(height: 8),
-          ListTile(
-            title: const Text('Email belum terverifikasi'),
-            subtitle: Text(widget.userEmail),
-            trailing: TextButton(onPressed: () async {
-              final result = await AuthService.sendVerificationEmail();
-              widget.onShowToast?.call(result.message);
-              if (mounted) setState(() {});
-            }, child: const Text('Kirim tautan')),
+          Card(
+            child: ListTile(
+              title: const Text('Email belum terverifikasi'),
+              subtitle: Text(widget.userEmail),
+              trailing: TextButton(
+                  onPressed: () async {
+                    final result = await AuthService.sendVerificationEmail();
+                    widget.onShowToast?.call(result.message);
+                    if (mounted) setState(() {});
+                  },
+                  child: const Text('Kirim tautan')),
+            ),
           ),
         ],
         const SizedBox(height: 14),
@@ -409,7 +437,7 @@ class _ProfilScreenState extends State<ProfilScreen> {
         Container(
           padding: const EdgeInsets.symmetric(vertical: 14),
           decoration: BoxDecoration(
-            color: AppColors.surfaceContainerLowest,
+            color: colors.surfaceContainerLowest,
             borderRadius: BorderRadius.circular(20),
             boxShadow: [
               BoxShadow(
@@ -419,19 +447,23 @@ class _ProfilScreenState extends State<ProfilScreen> {
           child: Column(
             children: [
               Text(
-                widget.isLoggedIn ? '${myRecipes.length}' : '0',
-                style: const TextStyle(
+                widget.isLoggedIn
+                    ? '${myRecipes.length}${widget.onLoadMore != null ? '+' : ''}'
+                    : '0',
+                style: TextStyle(
                   fontSize: 24,
                   fontWeight: FontWeight.bold,
-                  color: AppColors.onSurface,
+                  color: colors.onSurface,
                 ),
               ),
-              const Text('Resep Saya',
-                  style: TextStyle(
-                      color: AppColors.onSurfaceVariant, fontSize: 12)),
+              Text('Resep Saya',
+                  style:
+                      TextStyle(color: colors.onSurfaceVariant, fontSize: 12)),
               if (widget.isLoggedIn)
-                Text('${myRecipes.fold<int>(0, (total, recipe) => total + recipe.likesCount)} suka',
-                    style: const TextStyle(color: AppColors.onSurfaceVariant, fontSize: 12)),
+                Text(
+                    '${myRecipes.fold<int>(0, (total, recipe) => total + recipe.likesCount)} suka',
+                    style:
+                        TextStyle(color: colors.onSurfaceVariant, fontSize: 12)),
             ],
           ),
         ),
@@ -439,42 +471,62 @@ class _ProfilScreenState extends State<ProfilScreen> {
           FutureBuilder<(int, int)>(
             future: _followCounts,
             builder: (context, snap) => snap.hasData
-                ? Padding(padding: const EdgeInsets.symmetric(vertical: 8),
-                    child: Text('${snap.data!.$1} pengikut • ${snap.data!.$2} mengikuti',
+                ? Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    child: Text(
+                        '${snap.data!.$1} pengikut • ${snap.data!.$2} mengikuti',
                         textAlign: TextAlign.center))
                 : const SizedBox.shrink(),
           ),
         if (widget.isLoggedIn && widget.userId != null && RecipeService.isReady)
           FutureBuilder<Map<String, dynamic>?>(
-            future: RecipeService.fetchDraft(widget.userId!),
+            future: _draftFuture,
             builder: (context, snap) => snap.hasData && snap.data != null
-                ? Card(child: ListTile(
-                    title: Text('Draf: ${snap.data!['title']}'),
-                    subtitle: const Text('Foto perlu dipilih ulang sebelum terbit.'),
-                    onTap: widget.onNavigateToUpload,
-                    trailing: IconButton(tooltip: 'Hapus draf',
-                      icon: const Icon(Icons.delete_outline),
-                      onPressed: () async {
-                        final confirmed = await showDialog<bool>(context: context,
-                          builder: (dialog) => AlertDialog(
-                            title: const Text('Hapus draf?'),
-                            content: const Text('Teks draf yang tersimpan akan hilang permanen.'),
-                            actions: [
-                              TextButton(onPressed: () => Navigator.pop(dialog, false),
-                                  child: const Text('Batal')),
-                              TextButton(onPressed: () => Navigator.pop(dialog, true),
-                                  child: const Text('Hapus')),
-                            ],
-                          ),
-                        );
-                        if (confirmed != true) return;
-                        final result = await RecipeService.deleteDraft(widget.userId!);
-                        if (!mounted) return;
-                        widget.onShowToast?.call(result.message);
-                        if (result.ok) setState(() {});
-                      },
+                ? Card(
+                    child: ListTile(
+                      title: Text('Draf: ${snap.data!['title']}'),
+                      subtitle:
+                          const Text('Foto perlu dipilih ulang sebelum terbit.'),
+                      onTap: widget.onNavigateToUpload,
+                      trailing: IconButton(
+                        tooltip: 'Hapus draf',
+                        icon: const Icon(Icons.delete_outline),
+                        onPressed: () async {
+                          final expectedVersion =
+                              RecipeService.draftVersion(snap.data!);
+                          final confirmed = await showDialog<bool>(
+                            context: context,
+                            builder: (dialog) => AlertDialog(
+                              title: const Text('Hapus draf?'),
+                              content: const Text(
+                                  'Teks draf yang tersimpan akan hilang permanen.'),
+                              actions: [
+                                TextButton(
+                                    onPressed: () =>
+                                        Navigator.pop(dialog, false),
+                                    child: const Text('Batal')),
+                                TextButton(
+                                    onPressed: () =>
+                                        Navigator.pop(dialog, true),
+                                    child: const Text('Hapus')),
+                              ],
+                            ),
+                          );
+                          if (confirmed != true || !mounted) return;
+                          final result = await RecipeService.deleteDraft(
+                            widget.userId!,
+                            expectedVersion: expectedVersion,
+                          );
+                          if (!mounted) return;
+                          widget.onShowToast?.call(result.message);
+                          setState(() {
+                            _draftFuture =
+                                RecipeService.fetchDraft(widget.userId!);
+                          });
+                        },
+                      ),
                     ),
-                  ))
+                  )
                 : const SizedBox.shrink(),
           ),
         const SizedBox(height: 18),
@@ -528,6 +580,7 @@ class _ProfilScreenState extends State<ProfilScreen> {
                   ],
                 ),
               ),
+              const SizedBox(width: 8),
               ElevatedButton.icon(
                 onPressed: widget.onNavigateToUpload,
                 icon: const Icon(Icons.add, size: 16, color: AppColors.primary),
@@ -551,27 +604,29 @@ class _ProfilScreenState extends State<ProfilScreen> {
         ),
         const SizedBox(height: 24),
 
-        // Active Recipes Section
+        // Active Recipes Section Header
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Row(
               children: [
-                const Text('Resep Publik',
-                    style:
-                        TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+                Text('Resep Publik',
+                    style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 15,
+                        color: colors.onSurface)),
                 const SizedBox(width: 8),
                 Container(
                   padding:
                       const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                   decoration: BoxDecoration(
-                    color: AppColors.primaryFixed,
+                    color: context.primaryBadgeBg,
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Text(
                     '${myRecipes.length}',
-                    style: const TextStyle(
-                        color: AppColors.primary,
+                    style: TextStyle(
+                        color: context.primaryBadgeFg,
                         fontSize: 11,
                         fontWeight: FontWeight.bold),
                   ),
@@ -581,119 +636,34 @@ class _ProfilScreenState extends State<ProfilScreen> {
             if (widget.isLoggedIn)
               InkWell(
                 onTap: () => setState(() => _sortLatest = !_sortLatest),
-                child: Row(
-                  children: [
-                    Text(_sortLatest ? 'Terbaru' : 'Terpopuler',
-                        style: const TextStyle(fontSize: 12)),
-                    const Icon(Icons.expand_more, size: 16),
-                  ],
+                borderRadius: BorderRadius.circular(12),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                  child: Row(
+                    children: [
+                      Text(_sortLatest ? 'Terbaru' : 'Terpopuler',
+                          style: TextStyle(
+                              fontSize: 12, color: colors.onSurfaceVariant)),
+                      Icon(Icons.expand_more,
+                          size: 16, color: colors.onSurfaceVariant),
+                    ],
+                  ),
                 ),
               ),
           ],
         ),
         const SizedBox(height: 12),
+      ],
+    );
 
-        if (widget.isLoggedIn && myRecipes.isNotEmpty) ...[
-          ...myRecipes.map((recipe) {
-            return Container(
-              margin: const EdgeInsets.only(bottom: 12),
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: AppColors.surfaceContainerLowest,
-                borderRadius: BorderRadius.circular(20),
-                boxShadow: [
-                  BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.03),
-                      blurRadius: 8),
-                ],
-              ),
-              child: Row(
-                children: [
-                  AppCachedImage(
-                    imageUrl: recipe.image,
-                    width: 60,
-                    height: 60,
-                    isCircle: true,
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 6, vertical: 2),
-                              decoration: BoxDecoration(
-                                color: AppColors.surfaceContainerHigh,
-                                borderRadius: BorderRadius.circular(6),
-                              ),
-                              child: Text(
-                                recipe.category,
-                                style: const TextStyle(
-                                    fontSize: 10,
-                                    color: AppColors.onSurfaceVariant),
-                              ),
-                            ),
-                            const SizedBox(width: 6),
-                            Text(
-                              '• ${recipe.publishedAgo}',
-                              style: const TextStyle(
-                                  color: AppColors.secondary, fontSize: 11),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          recipe.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                              fontWeight: FontWeight.bold, fontSize: 14),
-                        ),
-                        Text(
-                          recipe.description,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                              color: AppColors.onSurfaceVariant, fontSize: 11),
-                        ),
-                      ],
-                    ),
-                  ),
-                  IconButton(
-                    onPressed: () => widget.onEditRecipe(recipe),
-                    tooltip: 'Edit resep',
-                    icon: const Icon(Icons.edit,
-                        size: 18, color: AppColors.onSurfaceVariant),
-                  ),
-                  IconButton(
-                    onPressed: () async {
-                      final confirmed = await showDialog<bool>(context: context,
-                        builder: (dialog) => AlertDialog(
-                          title: const Text('Hapus resep?'),
-                          content: Text('"${recipe.title}" akan dihapus permanen. Foto yang sudah diunggah tetap tersimpan.'),
-                          actions: [
-                            TextButton(onPressed: () => Navigator.pop(dialog, false), child: const Text('Batal')),
-                            TextButton(onPressed: () => Navigator.pop(dialog, true), child: const Text('Hapus')),
-                          ],
-                        ),
-                      );
-                      if (confirmed == true) widget.onDeleteRecipe(recipe.id);
-                    },
-                    icon: const Icon(Icons.delete_outline,
-                        size: 18, color: AppColors.error),
-                  ),
-                ],
-              ),
-            );
-          }),
-        ] else ...[
+    final footer = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (!widget.isLoggedIn || myRecipes.isEmpty)
           Container(
             padding: const EdgeInsets.all(20),
             decoration: BoxDecoration(
-              color: AppColors.surfaceContainerLow,
+              color: colors.surfaceContainerLow,
               borderRadius: BorderRadius.circular(20),
             ),
             child: Center(
@@ -702,22 +672,30 @@ class _ProfilScreenState extends State<ProfilScreen> {
                     ? 'Anda belum memiliki resep yang diunggah.'
                     : 'Masuk akun untuk melihat dan mengelola resep kreasi Anda.',
                 textAlign: TextAlign.center,
-                style:
-                    const TextStyle(color: AppColors.secondary, fontSize: 12),
+                style: TextStyle(color: colors.secondary, fontSize: 12),
               ),
+            ),
+          ),
+        if (widget.isLoggedIn && widget.onLoadMore != null) ...[
+          const SizedBox(height: 8),
+          Center(
+            child: OutlinedButton(
+              onPressed: widget.loadingMore ? null : widget.onLoadMore,
+              child: Text(
+                  widget.loadingMore ? 'Memuat...' : 'Muat lebih banyak resep'),
             ),
           ),
         ],
         const SizedBox(height: 24),
 
         // Account Settings List
-        const Text(
+        Text(
           'PENGATURAN AKUN',
           style: TextStyle(
             fontSize: 11,
             fontWeight: FontWeight.bold,
             letterSpacing: 0.5,
-            color: AppColors.onSurfaceVariant,
+            color: colors.onSurfaceVariant,
           ),
         ),
         const SizedBox(height: 10),
@@ -733,7 +711,7 @@ class _ProfilScreenState extends State<ProfilScreen> {
           child: ClipRRect(
             borderRadius: BorderRadius.circular(20),
             child: Material(
-              color: AppColors.surfaceContainerLowest,
+              color: colors.surfaceContainerLowest,
               child: Column(
                 children: [
                   _buildSettingTile(
@@ -750,27 +728,27 @@ class _ProfilScreenState extends State<ProfilScreen> {
                     ),
                   ],
                   const Divider(height: 1, indent: 56),
-                   if (widget.onToggleDarkMode != null) ...[
-                     SwitchListTile(
-                       title: const Text('Mode Gelap'),
-                       secondary: const Icon(Icons.dark_mode_outlined),
-                       value: widget.darkMode,
-                       onChanged: widget.onToggleDarkMode,
-                     ),
-                     const Divider(height: 1, indent: 56),
-                   ],
+                  if (widget.onToggleDarkMode != null) ...[
+                    SwitchListTile(
+                      title: const Text('Mode Gelap'),
+                      secondary: const Icon(Icons.dark_mode_outlined),
+                      value: widget.darkMode,
+                      onChanged: widget.onToggleDarkMode,
+                    ),
+                    const Divider(height: 1, indent: 56),
+                  ],
                   if (widget.isLoggedIn)
                     _buildSettingTile(
                       icon: Icons.logout,
                       label: 'Keluar',
-                      color: AppColors.primary,
+                      color: colors.primary,
                       onTap: widget.onLogout,
                     )
                   else
                     _buildSettingTile(
                       icon: Icons.login,
                       label: 'Masuk / Registrasi Akun',
-                      color: AppColors.primary,
+                      color: colors.primary,
                       onTap: widget.onLogin,
                     ),
                 ],
@@ -781,6 +759,137 @@ class _ProfilScreenState extends State<ProfilScreen> {
         const SizedBox(height: 24),
       ],
     );
+
+    return ListView.builder(
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+      itemCount: myRecipes.length + 2,
+      itemBuilder: (context, index) {
+        if (index == 0) return header;
+        if (index <= myRecipes.length) {
+          return _buildMyRecipeCard(context, myRecipes[index - 1]);
+        }
+        return footer;
+      },
+    );
+  }
+
+  Widget _buildMyRecipeCard(BuildContext context, Recipe recipe) {
+    final colors = context.colors;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      decoration: BoxDecoration(
+        color: colors.surfaceContainerLowest,
+        borderRadius: BorderRadius.circular(20),
+        boxShadow: [
+          BoxShadow(
+              color: Colors.black.withValues(alpha: 0.03), blurRadius: 8),
+        ],
+      ),
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(20),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(20),
+          onTap: () => widget.onSelectRecipe(recipe),
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Row(
+              children: [
+                AppCachedImage(
+                  imageUrl: recipe.image,
+                  width: 60,
+                  height: 60,
+                  isCircle: true,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Flexible(
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 6, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: colors.surfaceContainerHigh,
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: Text(
+                                recipe.category,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                    fontSize: 10,
+                                    color: colors.onSurfaceVariant),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            '• ${recipe.publishedAgo}',
+                            style:
+                                TextStyle(color: colors.secondary, fontSize: 11),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        recipe.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 14,
+                            color: colors.onSurface),
+                      ),
+                      Text(
+                        recipe.description,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                            color: colors.onSurfaceVariant, fontSize: 11),
+                      ),
+                    ],
+                  ),
+                ),
+                IconButton(
+                  onPressed: () => widget.onEditRecipe(recipe),
+                  tooltip: 'Edit resep',
+                  icon: Icon(Icons.edit,
+                      size: 18, color: colors.onSurfaceVariant),
+                ),
+                IconButton(
+                  tooltip: 'Hapus resep',
+                  onPressed: () async {
+                    final confirmed = await showDialog<bool>(
+                      context: context,
+                      builder: (dialog) => AlertDialog(
+                        title: const Text('Hapus resep?'),
+                        content: Text(
+                            '"${recipe.title}" akan dihapus permanen. Foto yang sudah diunggah tetap tersimpan.'),
+                        actions: [
+                          TextButton(
+                              onPressed: () => Navigator.pop(dialog, false),
+                              child: const Text('Batal')),
+                          TextButton(
+                              onPressed: () => Navigator.pop(dialog, true),
+                              child: const Text('Hapus')),
+                        ],
+                      ),
+                    );
+                    if (confirmed == true) widget.onDeleteRecipe(recipe.id);
+                  },
+                  icon: Icon(Icons.delete_outline,
+                      size: 18, color: colors.error),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   Widget _buildSettingTile({
@@ -789,14 +898,15 @@ class _ProfilScreenState extends State<ProfilScreen> {
     Color? color,
     required VoidCallback onTap,
   }) {
-    final tileColor =
-        (color ?? AppColors.onSurfaceVariant).withValues(alpha: 0.1);
+    final colors = context.colors;
+    final fg = color ?? colors.onSurfaceVariant;
+    final tileColor = fg.withValues(alpha: 0.12);
     return ListTile(
       onTap: onTap,
       leading: CircleAvatar(
         radius: 18,
         backgroundColor: tileColor,
-        child: Icon(icon, color: color ?? AppColors.onSurfaceVariant, size: 18),
+        child: Icon(icon, color: fg, size: 18),
       ),
       title: Text(
         label,

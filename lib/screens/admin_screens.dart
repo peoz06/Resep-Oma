@@ -134,27 +134,32 @@ class _AdminRecipesScreenState extends State<AdminRecipesScreen> {
               children: [
                 Container(
                   padding: const EdgeInsets.all(16),
-                  decoration: const BoxDecoration(
-                    color: AppColors.errorContainer,
-                    borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+                  decoration: BoxDecoration(
+                    color: context.colors.errorContainer,
+                    borderRadius:
+                        const BorderRadius.vertical(top: Radius.circular(24)),
                   ),
                   child: Row(
                     children: [
-                      const Icon(Icons.flag, color: AppColors.onErrorContainer, size: 20),
+                      Icon(Icons.flag,
+                          color: context.colors.onErrorContainer, size: 20),
                       const SizedBox(width: 8),
-                      const Expanded(
+                      Expanded(
                         child: Text(
                           'Laporan Resep Komunitas',
                           style: TextStyle(
                             fontWeight: FontWeight.bold,
-                            color: AppColors.onErrorContainer,
+                            color: context.colors.onErrorContainer,
                           ),
                         ),
                       ),
                       IconButton(
-                        onPressed: _loading || resolving ? null : () => loadReports(context, redraw),
+                        onPressed: _loading || resolving
+                            ? null
+                            : () => loadReports(context, redraw),
                         tooltip: 'Muat ulang laporan',
-                        icon: const Icon(Icons.refresh, color: AppColors.onErrorContainer),
+                        icon: Icon(Icons.refresh,
+                            color: context.colors.onErrorContainer),
                       ),
                     ],
                   ),
@@ -227,6 +232,7 @@ class _AdminRecipesScreenState extends State<AdminRecipesScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.colors;
     final query = _searchCtrl.text.trim().toLowerCase();
 
     final adminList = _adminList;
@@ -247,14 +253,14 @@ class _AdminRecipesScreenState extends State<AdminRecipesScreen> {
     }).toList();
 
     if (_loading && _reports.isEmpty) {
-      return const Center(
+      return Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            CircularProgressIndicator(),
-            SizedBox(height: 16),
+            const CircularProgressIndicator(),
+            const SizedBox(height: 16),
             Text('Memuat data resep dari database...',
-                style: TextStyle(color: AppColors.secondary, fontSize: 13)),
+                style: TextStyle(color: colors.secondary, fontSize: 13)),
           ],
         ),
       );
@@ -264,26 +270,29 @@ class _AdminRecipesScreenState extends State<AdminRecipesScreen> {
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
       children: [
         if (_loadError != null)
-          Text(_loadError!, style: const TextStyle(color: AppColors.error)),
+          Text(_loadError!, style: TextStyle(color: colors.error)),
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            const Expanded(
+            Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
                     'KOLEKSI KOMUNITAS',
                     style: TextStyle(
-                      color: AppColors.primary,
+                      color: colors.primary,
                       fontSize: 10,
                       fontWeight: FontWeight.bold,
                       letterSpacing: 0.5,
                     ),
                   ),
-                  SizedBox(height: 2),
+                  const SizedBox(height: 2),
                   Text('Kelola Resep',
-                      style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
+                      style: Theme.of(context)
+                          .textTheme
+                          .headlineMedium
+                          ?.copyWith(fontSize: 22)),
                 ],
               ),
             ),
@@ -309,21 +318,23 @@ class _AdminRecipesScreenState extends State<AdminRecipesScreen> {
               child: Container(
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
-                  color: AppColors.surfaceContainerLowest,
+                  color: colors.surfaceContainerLowest,
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Row(
                   children: [
-                    const Icon(Icons.dinner_dining,
-                        color: AppColors.primary, size: 20),
+                    Icon(Icons.dinner_dining, color: colors.primary, size: 20),
                     const SizedBox(width: 8),
-                    const Expanded(
+                    Expanded(
                       child: Text('Resep dimuat:',
-                          style: TextStyle(fontSize: 12, color: AppColors.secondary)),
+                          style:
+                              TextStyle(fontSize: 12, color: colors.secondary)),
                     ),
                     Text('${adminList.length}',
-                        style: const TextStyle(
-                            fontSize: 14, fontWeight: FontWeight.bold)),
+                        style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.bold,
+                            color: colors.onSurface)),
                   ],
                 ),
               ),
@@ -338,13 +349,17 @@ class _AdminRecipesScreenState extends State<AdminRecipesScreen> {
                   icon: const Icon(Icons.flag, size: 16),
                   label: Text(
                     total > 0 ? 'Laporan ($total)' : 'Laporan',
-                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                    style: const TextStyle(
+                        fontSize: 12, fontWeight: FontWeight.bold),
                   ),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: total > 0
-                        ? AppColors.error : AppColors.surfaceContainerHigh,
-                    foregroundColor: total > 0 ? Colors.white : AppColors.onSurfaceVariant,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+                        ? AppColors.error
+                        : colors.surfaceContainerHigh,
+                    foregroundColor:
+                        total > 0 ? Colors.white : colors.onSurfaceVariant,
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(20)),
                   ),
                 );
               },
@@ -359,6 +374,7 @@ class _AdminRecipesScreenState extends State<AdminRecipesScreen> {
             prefixIcon: const Icon(Icons.search, size: 20),
             hintText: 'Cari nama resep, bahan, penulis...',
             suffixIcon: IconButton(
+              tooltip: 'Reset filter moderasi',
               onPressed: () {
                 setState(() {
                   _searchCtrl.clear();
@@ -366,7 +382,7 @@ class _AdminRecipesScreenState extends State<AdminRecipesScreen> {
                 });
                 widget.onShowToast?.call('Filter moderasi direset');
               },
-              icon: const Icon(Icons.tune, size: 18),
+              icon: const Icon(Icons.restart_alt, size: 18),
             ),
           ),
         ),
@@ -375,35 +391,42 @@ class _AdminRecipesScreenState extends State<AdminRecipesScreen> {
           scrollDirection: Axis.horizontal,
           child: Row(
             children: [
-              _buildChip('all', 'Semua (${adminList.length})'),
+              _buildChip(context, 'all', 'Semua (${adminList.length})'),
               const SizedBox(width: 8),
-              _buildChip('popular', 'Populer ⭐'),
+              _buildChip(context, 'popular', 'Populer ⭐'),
               const SizedBox(width: 8),
-              _buildChip('reported', 'Dilaporkan', isDestructive: true),
+              _buildChip(context, 'reported', 'Dilaporkan',
+                  isDestructive: true),
             ],
           ),
         ),
         if (_activeFilter == 'reported')
-          const Text('Filter memakai laporan yang sudah dimuat. Buka Laporan untuk memuat lebih banyak.'),
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text(
+              'Filter memakai laporan yang sudah dimuat. Buka Laporan untuk memuat lebih banyak.',
+              style: TextStyle(color: colors.secondary, fontSize: 12),
+            ),
+          ),
         const SizedBox(height: 16),
         if (filtered.isEmpty)
           Container(
             padding: const EdgeInsets.all(24),
             decoration: BoxDecoration(
-              color: AppColors.surfaceContainerLowest,
+              color: colors.surfaceContainerLowest,
               borderRadius: BorderRadius.circular(24),
             ),
-            child: const Center(
+            child: Center(
               child: Text(
                 'Tidak ada resep yang cocok.',
-                style: TextStyle(color: AppColors.secondary),
+                style: TextStyle(color: colors.secondary),
               ),
             ),
           )
         else
           Container(
             decoration: BoxDecoration(
-              color: AppColors.surfaceContainerLowest,
+              color: colors.surfaceContainerLowest,
               borderRadius: BorderRadius.circular(24),
               boxShadow: [
                 BoxShadow(
@@ -415,20 +438,24 @@ class _AdminRecipesScreenState extends State<AdminRecipesScreen> {
                 Container(
                   padding:
                       const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                  decoration: const BoxDecoration(
-                    color: AppColors.surfaceContainerLow,
+                  decoration: BoxDecoration(
+                    color: colors.surfaceContainerLow,
                     borderRadius:
-                        BorderRadius.vertical(top: Radius.circular(24)),
+                        const BorderRadius.vertical(top: Radius.circular(24)),
                   ),
-                  child: const Row(
+                  child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text('RESEP & PENULIS',
                           style: TextStyle(
-                              fontSize: 10, fontWeight: FontWeight.bold)),
+                              fontSize: 10,
+                              fontWeight: FontWeight.bold,
+                              color: colors.onSurfaceVariant)),
                       Text('TINDAKAN',
                           style: TextStyle(
-                              fontSize: 10, fontWeight: FontWeight.bold)),
+                              fontSize: 10,
+                              fontWeight: FontWeight.bold,
+                              color: colors.onSurfaceVariant)),
                     ],
                   ),
                 ),
@@ -455,9 +482,10 @@ class _AdminRecipesScreenState extends State<AdminRecipesScreen> {
                                       item['title'] as String,
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                           fontWeight: FontWeight.bold,
-                                          fontSize: 13),
+                                          fontSize: 13,
+                                          color: colors.onSurface),
                                     ),
                                   ),
                                   if (item['reported'] as bool)
@@ -465,13 +493,13 @@ class _AdminRecipesScreenState extends State<AdminRecipesScreen> {
                                       padding: const EdgeInsets.symmetric(
                                           horizontal: 6, vertical: 2),
                                       decoration: BoxDecoration(
-                                        color: AppColors.errorContainer,
+                                        color: colors.errorContainer,
                                         borderRadius: BorderRadius.circular(8),
                                       ),
-                                      child: const Text(
+                                      child: Text(
                                         'Tinjau',
                                         style: TextStyle(
-                                          color: AppColors.onErrorContainer,
+                                          color: colors.onErrorContainer,
                                           fontSize: 9,
                                           fontWeight: FontWeight.bold,
                                         ),
@@ -481,19 +509,22 @@ class _AdminRecipesScreenState extends State<AdminRecipesScreen> {
                               ),
                               Text(
                                 'oleh ${item['author']} • ${item['code']}',
-                                style: const TextStyle(
-                                    color: AppColors.onSurfaceVariant,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                    color: colors.onSurfaceVariant,
                                     fontSize: 11),
                               ),
                               Text(
                                 '${item['likes']} Suka • ${item['timeAgo']}',
-                                style: const TextStyle(
-                                    color: AppColors.secondary, fontSize: 10),
+                                style: TextStyle(
+                                    color: colors.secondary, fontSize: 10),
                               ),
                             ],
                           ),
                         ),
                         IconButton(
+                          tooltip: 'Lihat detail resep',
                           onPressed: () {
                             final match = widget.recipes.firstWhere(
                               (r) => r.id == item['id'],
@@ -501,26 +532,36 @@ class _AdminRecipesScreenState extends State<AdminRecipesScreen> {
                             );
                             widget.onSelectRecipe(match);
                           },
-                          icon: const Icon(Icons.visibility_outlined,
-                              size: 20, color: AppColors.onSurfaceVariant),
+                          icon: Icon(Icons.visibility_outlined,
+                              size: 20, color: colors.onSurfaceVariant),
                         ),
                         IconButton(
-                          tooltip: item['verified'] == true ? 'Cabut verifikasi' : 'Verifikasi resep',
+                          tooltip: item['verified'] == true
+                              ? 'Cabut verifikasi'
+                              : 'Verifikasi resep',
                           onPressed: () async {
-                            final result = await RecipeService.setRecipeVerified(
-                                item['id'] as String, item['verified'] != true);
+                            final result =
+                                await RecipeService.setRecipeVerified(
+                                    item['id'] as String,
+                                    item['verified'] != true);
                             if (!mounted) return;
                             widget.onShowToast?.call(result.message);
-                            if (result.ok) widget.onRecipeChanged?.call(item['id'] as String);
+                            if (result.ok) {
+                              widget.onRecipeChanged
+                                  ?.call(item['id'] as String);
+                            }
                           },
-                          icon: Icon(item['verified'] == true
-                              ? Icons.verified : Icons.verified_outlined,
-                              color: AppColors.primary),
+                          icon: Icon(
+                              item['verified'] == true
+                                  ? Icons.verified
+                                  : Icons.verified_outlined,
+                              color: colors.primary),
                         ),
                         IconButton(
+                          tooltip: 'Hapus resep',
                           onPressed: () => _deleteRecipeAdmin(item),
-                          icon: const Icon(Icons.delete_outline,
-                              size: 20, color: AppColors.primary),
+                          icon: Icon(Icons.delete_outline,
+                              size: 20, color: colors.error),
                         ),
                       ],
                     ),
@@ -529,30 +570,36 @@ class _AdminRecipesScreenState extends State<AdminRecipesScreen> {
               ],
             ),
           ),
-        if (widget.onLoadMore != null)
+        if (widget.onLoadMore != null) ...[
+          const SizedBox(height: 10),
           OutlinedButton(
             onPressed: widget.loadingMore ? null : widget.onLoadMore,
-            child: Text(widget.loadingMore ? 'Memuat...' : 'Muat lebih banyak resep'),
+            child: Text(widget.loadingMore
+                ? 'Memuat...'
+                : 'Muat lebih banyak resep'),
           ),
+        ],
         const SizedBox(height: 20),
       ],
     );
   }
 
-  Widget _buildChip(String id, String label, {bool isDestructive = false}) {
+  Widget _buildChip(BuildContext context, String id, String label,
+      {bool isDestructive = false}) {
     final active = _activeFilter == id;
+    final colors = context.colors;
     return ChoiceChip(
       label: Text(label),
       selected: active,
       onSelected: (val) {
         if (val) setState(() => _activeFilter = id);
       },
-      selectedColor: isDestructive ? AppColors.error : AppColors.inverseSurface,
-      backgroundColor: AppColors.surfaceContainerLowest,
+      selectedColor: isDestructive ? AppColors.error : context.activeChipBg,
+      backgroundColor: colors.surfaceContainerLowest,
       labelStyle: TextStyle(
         color: active
             ? Colors.white
-            : (isDestructive ? AppColors.error : AppColors.onSurfaceVariant),
+            : (isDestructive ? colors.error : colors.onSurfaceVariant),
         fontWeight: FontWeight.bold,
         fontSize: 11,
       ),
@@ -624,61 +671,79 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
     super.dispose();
   }
 
-  void _addUserDialog() {
+  Future<void> _addUserDialog() async {
     final nameCtrl = TextEditingController();
     final emailCtrl = TextEditingController();
+    var saving = false;
 
-    showDialog(
+    await showDialog<void>(
       context: context,
-      builder: (context) => AlertDialog(
-        title:
-            const Text('Tambah Pengguna Baru', style: TextStyle(fontSize: 16)),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-                controller: nameCtrl,
-                decoration: const InputDecoration(labelText: 'Nama Lengkap')),
-            const SizedBox(height: 10),
-            TextField(
-                controller: emailCtrl,
-                decoration: const InputDecoration(labelText: 'Email')),
-            const SizedBox(height: 12),
-            const Text(
-              'Ini hanya catatan profil pending, bukan akun login. Pengguna tetap harus registrasi; admin memoderasi akun UID hasil registrasi.',
-              style: TextStyle(fontSize: 11, color: AppColors.secondary),
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) => AlertDialog(
+          title:
+              const Text('Tambah Pengguna Baru', style: TextStyle(fontSize: 16)),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                  controller: nameCtrl,
+                  textInputAction: TextInputAction.next,
+                  decoration:
+                      const InputDecoration(labelText: 'Nama Lengkap')),
+              const SizedBox(height: 10),
+              TextField(
+                  controller: emailCtrl,
+                  keyboardType: TextInputType.emailAddress,
+                  decoration: const InputDecoration(labelText: 'Email')),
+              const SizedBox(height: 12),
+              Text(
+                'Ini hanya catatan profil pending, bukan akun login. Pengguna tetap harus registrasi; admin memoderasi akun UID hasil registrasi.',
+                style: TextStyle(
+                    fontSize: 11, color: dialogContext.colors.secondary),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+                onPressed:
+                    saving ? null : () => Navigator.pop(dialogContext),
+                child: const Text('Batal')),
+            ElevatedButton(
+              onPressed: saving
+                  ? null
+                  : () async {
+                      if (nameCtrl.text.trim().isEmpty ||
+                          emailCtrl.text.trim().isEmpty) {
+                        widget.onShowToast
+                            ?.call('Mohon isi nama dan email pengguna.');
+                        return;
+                      }
+                      setDialogState(() => saving = true);
+                      final res = await RecipeService.createPendingUser(
+                        name: nameCtrl.text.trim(),
+                        email: emailCtrl.text.trim(),
+                      );
+                      if (!mounted) return;
+                      if (dialogContext.mounted) Navigator.pop(dialogContext);
+                      widget.onShowToast?.call(
+                        res.message.isEmpty
+                            ? 'Gagal menambahkan pengguna.'
+                            : res.message,
+                      );
+                      if (res.ok) {
+                        _loadUsers();
+                      }
+                    },
+              child: saving
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Text('Simpan'),
             ),
           ],
         ),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Batal')),
-          ElevatedButton(
-            onPressed: () async {
-              if (nameCtrl.text.trim().isEmpty ||
-                  emailCtrl.text.trim().isEmpty) {
-                widget.onShowToast?.call('Mohon isi nama dan email pengguna.');
-                return;
-              }
-              final res = await RecipeService.createPendingUser(
-                name: nameCtrl.text.trim(),
-                email: emailCtrl.text.trim(),
-              );
-              if (!mounted) return;
-              if (context.mounted) Navigator.pop(context);
-              widget.onShowToast?.call(
-                res.message.isEmpty
-                    ? 'Gagal menambahkan pengguna.'
-                    : res.message,
-              );
-              if (res.ok) {
-                _loadUsers(); // muat ulang dari database
-              }
-            },
-            child: const Text('Simpan'),
-          ),
-        ],
       ),
     );
   }
@@ -710,6 +775,7 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.colors;
     final query = _searchCtrl.text.trim().toLowerCase();
     // shortcut: cari pada halaman dimuat; tambah pencarian server jika perlu lintas halaman.
     final filtered = _users.where((user) =>
@@ -732,19 +798,20 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
                 children: [
                   Text('Daftar Akun Terdaftar',
                       style: Theme.of(context).textTheme.headlineMedium),
-                  const Text(
+                  Text(
                     'Kelola hak akses dan status akun',
-                    style: TextStyle(color: AppColors.secondary, fontSize: 12),
+                    style: TextStyle(color: colors.secondary, fontSize: 12),
                   ),
                 ],
               ),
             ),
             const SizedBox(width: 8),
             IconButton(
+              tooltip: 'Tambah catatan pengguna pending',
               onPressed: _addUserDialog,
-              icon: const Icon(Icons.person_add, color: AppColors.primary),
-              style:
-                  IconButton.styleFrom(backgroundColor: AppColors.primaryFixed),
+              icon: Icon(Icons.person_add, color: context.primaryBadgeFg),
+              style: IconButton.styleFrom(
+                  backgroundColor: context.primaryBadgeBg),
             ),
           ],
         ),
@@ -767,7 +834,7 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
                     builder: (_, snapshot) => _MetricBadge(
                         label: 'Total',
                         value: snapshot.data?.toString() ?? '—',
-                        color: AppColors.onSurface),
+                        color: colors.onSurface),
                   ),
                   const SizedBox(width: 8),
                   _MetricBadge(
@@ -783,18 +850,22 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
                   _MetricBadge(
                       label: 'Ditangguhkan',
                       value: '$ditangguhkan',
-                      color: AppColors.error),
+                      color: colors.error),
                   const SizedBox(width: 8),
                   _MetricBadge(
                       label: 'Diblokir',
                       value: '$diblokir',
-                      color: AppColors.error),
+                      color: colors.error),
                 ],
               ),
             );
           },
         ),
-        const Text('Rincian status hanya dari pengguna yang sudah dimuat.'),
+        const SizedBox(height: 6),
+        Text(
+          'Rincian status hanya dari pengguna yang sudah dimuat.',
+          style: TextStyle(color: colors.secondary, fontSize: 11),
+        ),
         const SizedBox(height: 14),
 
         TextField(
@@ -811,13 +882,25 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
         if (filtered.isNotEmpty)
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-            decoration: const BoxDecoration(
-              color: AppColors.surfaceContainerLow,
-              borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+            decoration: BoxDecoration(
+              color: colors.surfaceContainerLow,
+              borderRadius:
+                  const BorderRadius.vertical(top: Radius.circular(24)),
             ),
-            child: const Row(
+            child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [Text('PENGGUNA'), Text('TINDAKAN')],
+              children: [
+                Text('PENGGUNA',
+                    style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.bold,
+                        color: colors.onSurfaceVariant)),
+                Text('TINDAKAN',
+                    style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.bold,
+                        color: colors.onSurfaceVariant)),
+              ],
             ),
           ),
       ],
@@ -828,22 +911,32 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
       itemCount: filtered.length + 2,
       itemBuilder: (context, index) {
         if (index == 0) return header;
-        if (index <= filtered.length) return _buildUserRow(filtered[index - 1]);
+        if (index <= filtered.length) {
+          return _buildUserRow(context, filtered[index - 1]);
+        }
         return Column(
           children: [
             if (_loading && filtered.isEmpty)
               const CircularProgressIndicator()
             else if (_loadError case final error?)
-              Text(error, style: const TextStyle(color: AppColors.error))
+              Text(error, style: TextStyle(color: colors.error))
             else if (filtered.isEmpty)
-              Text(query.isEmpty ? 'Belum ada pengguna terdaftar di database.'
+              Text(query.isEmpty
+                  ? 'Belum ada pengguna terdaftar di database.'
                   : 'Tidak ada pengguna yang cocok dalam hasil yang dimuat.'),
-            if (_nextUser != null || _loadError != null)
+            if (_nextUser != null || _loadError != null) ...[
+              const SizedBox(height: 8),
               OutlinedButton(
-                onPressed: _loading ? null : () => _loadUsers(more: _nextUser != null),
-                child: Text(_loading ? 'Memuat...' : _loadError != null
-                    ? 'Coba lagi' : 'Muat lebih banyak pengguna'),
+                onPressed: _loading
+                    ? null
+                    : () => _loadUsers(more: _nextUser != null),
+                child: Text(_loading
+                    ? 'Memuat...'
+                    : _loadError != null
+                        ? 'Coba lagi'
+                        : 'Muat lebih banyak pengguna'),
               ),
+            ],
             const SizedBox(height: 20),
           ],
         );
@@ -851,44 +944,67 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
     );
   }
 
-  Widget _buildUserRow(AdminUser user) {
+  Widget _buildUserRow(BuildContext context, AdminUser user) {
+    final colors = context.colors;
     return Container(
       key: ValueKey(user.id),
-      color: AppColors.surfaceContainerLowest,
+      color: colors.surfaceContainerLowest,
       padding: const EdgeInsets.all(12),
       child: Row(
         children: [
-          AppCachedImage(imageUrl: user.avatar, width: 40, height: 40, isCircle: true),
+          AppCachedImage(
+              imageUrl: user.avatar, width: 40, height: 40, isCircle: true),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(user.name, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-                Text(user.email, style: const TextStyle(color: AppColors.secondary, fontSize: 11)),
+                Text(user.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 13,
+                        color: colors.onSurface)),
+                Text(user.email,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: colors.secondary, fontSize: 11)),
                 Text('${user.code} • ${user.role}',
-                    style: const TextStyle(color: AppColors.primary, fontSize: 10, fontWeight: FontWeight.w600)),
+                    style: TextStyle(
+                        color: context.primaryBadgeFg,
+                        fontSize: 10,
+                        fontWeight: FontWeight.w600)),
               ],
             ),
           ),
           OutlinedButton(
-            onPressed: user.status == 'Baru' ? null : () async {
-              final nextStatus = user.status == 'Aktif' ? 'suspended' : 'active';
-              final result = await RecipeService.setUserStatus(user.id, nextStatus);
-              if (!mounted) return;
-              if (result.ok) {
-                setState(() => user.status = nextStatus == 'suspended' ? 'Ditangguhkan' : 'Aktif');
-              }
-              widget.onShowToast?.call(result.message);
-            },
+            onPressed: user.status == 'Baru'
+                ? null
+                : () async {
+                    final nextStatus =
+                        user.status == 'Aktif' ? 'suspended' : 'active';
+                    final result =
+                        await RecipeService.setUserStatus(user.id, nextStatus);
+                    if (!mounted) return;
+                    if (result.ok) {
+                      setState(() => user.status = nextStatus == 'suspended'
+                          ? 'Ditangguhkan'
+                          : 'Aktif');
+                    }
+                    widget.onShowToast?.call(result.message);
+                  },
             style: OutlinedButton.styleFrom(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
               minimumSize: const Size(60, 48),
             ),
             child: Text(
               user.status == 'Aktif' ? 'Tangguhkan' : 'Aktifkan',
-              style: TextStyle(fontSize: 10,
-                  color: user.status == 'Ditangguhkan' ? AppColors.primary : AppColors.secondary),
+              style: TextStyle(
+                  fontSize: 10,
+                  color: user.status == 'Ditangguhkan'
+                      ? colors.primary
+                      : colors.secondary),
             ),
           ),
           PopupMenuButton<String>(
@@ -901,10 +1017,15 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
                   context: context,
                   builder: (dialog) => AlertDialog(
                     title: const Text('Berikan akses admin?'),
-                    content: Text('${user.name} akan bisa mengelola semua akun dan resep.'),
+                    content: Text(
+                        '${user.name} akan bisa mengelola semua akun dan resep.'),
                     actions: [
-                      TextButton(onPressed: () => Navigator.pop(dialog, false), child: const Text('Batal')),
-                      TextButton(onPressed: () => Navigator.pop(dialog, true), child: const Text('Jadikan admin')),
+                      TextButton(
+                          onPressed: () => Navigator.pop(dialog, false),
+                          child: const Text('Batal')),
+                      TextButton(
+                          onPressed: () => Navigator.pop(dialog, true),
+                          child: const Text('Jadikan admin')),
                     ],
                   ),
                 );
@@ -922,9 +1043,11 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
             ],
           ),
           IconButton(
-            onPressed: user.status == 'Diblokir' || user.status == 'Baru' ? null : () => _banUser(user),
+            onPressed: user.status == 'Diblokir' || user.status == 'Baru'
+                ? null
+                : () => _banUser(user),
             tooltip: 'Blokir pengguna',
-            icon: const Icon(Icons.block, size: 18, color: AppColors.error),
+            icon: Icon(Icons.block, size: 18, color: colors.error),
           ),
         ],
       ),
@@ -942,10 +1065,11 @@ class _MetricBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.colors;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       decoration: BoxDecoration(
-        color: AppColors.surfaceContainerLowest,
+        color: colors.surfaceContainerLowest,
         borderRadius: BorderRadius.circular(20),
       ),
       child: Row(
@@ -957,11 +1081,13 @@ class _MetricBadge extends StatelessWidget {
               decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
           const SizedBox(width: 6),
           Text(label,
-              style: const TextStyle(fontSize: 11, color: AppColors.secondary)),
+              style: TextStyle(fontSize: 11, color: colors.secondary)),
           const SizedBox(width: 4),
           Text(value,
-              style:
-                  const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+              style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                  color: colors.onSurface)),
         ],
       ),
     );
@@ -997,6 +1123,7 @@ class AdminSettingsScreen extends StatefulWidget {
 class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
   @override
   Widget build(BuildContext context) {
+    final colors = context.colors;
     return ListView(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
       children: [
@@ -1004,7 +1131,7 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
         Container(
           padding: const EdgeInsets.all(18),
           decoration: BoxDecoration(
-            color: AppColors.surfaceContainerLowest,
+            color: colors.surfaceContainerLowest,
             borderRadius: BorderRadius.circular(28),
             boxShadow: [
               BoxShadow(
@@ -1031,14 +1158,19 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(widget.userName,
-                        style: const TextStyle(
-                            fontSize: 16, fontWeight: FontWeight.bold)),
-                    const Text('Administrator',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                            color: AppColors.secondary, fontSize: 12)),
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                            color: colors.onSurface)),
+                    Text('Administrator',
+                        style: TextStyle(color: colors.secondary, fontSize: 12)),
                     Text(widget.userEmail,
-                        style: const TextStyle(
-                            color: AppColors.onSurfaceVariant, fontSize: 12)),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                            color: colors.onSurfaceVariant, fontSize: 12)),
                   ],
                 ),
               ),
@@ -1047,22 +1179,23 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
         ),
         const SizedBox(height: 24),
 
-        const Text('KEAMANAN',
+        Text('KEAMANAN',
             style: TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.bold,
-                color: AppColors.secondary)),
+                color: colors.secondary)),
         const SizedBox(height: 8),
         Container(
           decoration: BoxDecoration(
-            color: AppColors.surfaceContainerLowest,
+            color: colors.surfaceContainerLowest,
             borderRadius: BorderRadius.circular(20),
           ),
           child: Material(
             color: Colors.transparent,
+            borderRadius: BorderRadius.circular(20),
             child: ListTile(
               onTap: widget.onEditProfile,
-              leading: const Icon(Icons.lock_reset, color: AppColors.primary),
+              leading: Icon(Icons.lock_reset, color: colors.primary),
               title: const Text('Ubah Kata Sandi di Profil',
                   style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
               trailing: const Icon(Icons.chevron_right, size: 20),
@@ -1071,11 +1204,11 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
         ),
         const SizedBox(height: 24),
 
-        const Text('TAMPILAN & TEMA',
+        Text('TAMPILAN & TEMA',
             style: TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.bold,
-                color: AppColors.secondary)),
+                color: colors.secondary)),
         const SizedBox(height: 8),
         Container(
           decoration: BoxDecoration(
@@ -1084,18 +1217,18 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
           child: ClipRRect(
             borderRadius: BorderRadius.circular(20),
             child: Material(
-              color: AppColors.surfaceContainerLowest,
+              color: colors.surfaceContainerLowest,
               child: SwitchListTile(
                 value: widget.darkMode,
                 onChanged: widget.onToggleDarkMode,
-                activeThumbColor: AppColors.primary,
+                activeThumbColor: colors.primary,
                 title: const Text('Mode Gelap (Dark Mode)',
                     style:
                         TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
                 subtitle: const Text('Gunakan tema gelap untuk kenyamanan mata',
                     style: TextStyle(fontSize: 11)),
-                secondary: const Icon(Icons.dark_mode_outlined,
-                    color: AppColors.primary),
+                secondary:
+                    Icon(Icons.dark_mode_outlined, color: colors.primary),
               ),
             ),
           ),
@@ -1104,12 +1237,12 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
 
         ElevatedButton.icon(
           onPressed: widget.onLogoutAdmin,
-          icon: const Icon(Icons.logout, size: 18, color: AppColors.error),
-          label: const Text('Keluar dari Sesi Admin',
+          icon: Icon(Icons.logout, size: 18, color: colors.error),
+          label: Text('Keluar dari Sesi Admin',
               style: TextStyle(
-                  color: AppColors.error, fontWeight: FontWeight.bold)),
+                  color: colors.error, fontWeight: FontWeight.bold)),
           style: ElevatedButton.styleFrom(
-            backgroundColor: AppColors.surfaceContainerLowest,
+            backgroundColor: colors.surfaceContainerLowest,
             padding: const EdgeInsets.symmetric(vertical: 14),
             shape:
                 RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),

@@ -37,7 +37,8 @@ class _BerandaScreenState extends State<BerandaScreen> {
   void initState() {
     super.initState();
     if (widget.userId != null && RecipeService.isReady) {
-      _unreadNotifications = RecipeService.watchNotifications(widget.userId!, unreadOnly: true);
+      _unreadNotifications =
+          RecipeService.watchNotifications(widget.userId!, unreadOnly: true);
     }
   }
 
@@ -53,21 +54,25 @@ class _BerandaScreenState extends State<BerandaScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.colors;
     final recommended = widget.recipes.take(3).toList();
-    final categories = ['Populer',
-      ...widget.recipes.map((recipe) => recipe.category).where((cat) => cat.isNotEmpty).toSet(),
+    final categories = [
+      'Populer',
+      ...widget.recipes
+          .map((recipe) => recipe.category)
+          .where((cat) => cat.isNotEmpty)
+          .toSet(),
     ];
 
-    // Filter berbasis data (berlaku untuk resep database maupun data contoh).
     late final List<Recipe> showcase;
     if (_selectedCategory == 'Populer') {
-      // Populer: urutkan dari jumlah suka terbanyak, tampilkan 6 teratas.
       final byLikes = [...widget.recipes]
         ..sort((a, b) => b.likesCount.compareTo(a.likesCount));
       showcase = byLikes.take(6).toList();
     } else {
-      showcase = widget.recipes.where((recipe) =>
-          recipe.category == _selectedCategory).toList();
+      showcase = widget.recipes
+          .where((recipe) => recipe.category == _selectedCategory)
+          .toList();
     }
 
     return ListView(
@@ -81,16 +86,16 @@ class _BerandaScreenState extends State<BerandaScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
-                    'Halo & Selamat Memasak!',
+                  Text(
+                    'Selamat Memasak!',
                     style: TextStyle(
-                      color: AppColors.onSurfaceVariant,
+                      color: colors.onSurfaceVariant,
                       fontSize: 12,
                       fontWeight: FontWeight.w500,
                     ),
                   ),
                   Text(
-                    'Welcome, ${widget.userName}!',
+                    'Halo, ${widget.userName}!',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: Theme.of(context).textTheme.headlineLarge,
@@ -101,33 +106,42 @@ class _BerandaScreenState extends State<BerandaScreen> {
             Row(
               children: [
                 IconButton(
+                  tooltip: 'Cari resep',
                   onPressed: widget.onNavigateToExplore,
                   icon: const Icon(Icons.search, size: 22),
                   style: IconButton.styleFrom(
-                    backgroundColor: AppColors.surfaceContainer,
-                    foregroundColor: AppColors.onSurface,
+                    backgroundColor: colors.surfaceContainer,
+                    foregroundColor: colors.onSurface,
                   ),
                 ),
                 const SizedBox(width: 8),
                 Stack(
                   children: [
                     IconButton(
-                      onPressed: () => NotificationsSheet.show(context, uid: widget.userId),
+                      tooltip: 'Notifikasi',
+                      onPressed: () =>
+                          NotificationsSheet.show(context, uid: widget.userId),
                       icon: const Icon(Icons.notifications_outlined, size: 22),
                       style: IconButton.styleFrom(
-                        backgroundColor: AppColors.surfaceContainer,
-                        foregroundColor: AppColors.onSurface,
+                        backgroundColor: colors.surfaceContainer,
+                        foregroundColor: colors.onSurface,
                       ),
                     ),
                     if (widget.userId != null && RecipeService.isReady)
                       StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
                         stream: _unreadNotifications,
-                        builder: (context, snap) => snap.data?.docs.isNotEmpty == true
-                            ? Positioned(top: 10, right: 10,
-                                child: Container(width: 8, height: 8,
-                                    decoration: const BoxDecoration(
-                                        color: AppColors.primary, shape: BoxShape.circle)))
-                            : const SizedBox.shrink(),
+                        builder: (context, snap) =>
+                            snap.data?.docs.isNotEmpty == true
+                                ? Positioned(
+                                    top: 10,
+                                    right: 10,
+                                    child: Container(
+                                        width: 8,
+                                        height: 8,
+                                        decoration: const BoxDecoration(
+                                            color: AppColors.primary,
+                                            shape: BoxShape.circle)))
+                                : const SizedBox.shrink(),
                       ),
                   ],
                 ),
@@ -137,7 +151,7 @@ class _BerandaScreenState extends State<BerandaScreen> {
         ),
         const SizedBox(height: 24),
 
-        // Section 1: Recommended For You
+        // Section 1: Resep Terbaru
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
@@ -166,10 +180,10 @@ class _BerandaScreenState extends State<BerandaScreen> {
             ),
             TextButton(
               onPressed: widget.onNavigateToExplore,
-              child: const Text(
-                'See All',
+              child: Text(
+                'Lihat Semua',
                 style: TextStyle(
-                  color: AppColors.primary,
+                  color: colors.primary,
                   fontWeight: FontWeight.bold,
                   fontSize: 13,
                 ),
@@ -180,35 +194,38 @@ class _BerandaScreenState extends State<BerandaScreen> {
         const SizedBox(height: 12),
 
         // Carousel of Recommended Cards
-        SizedBox(
-          height: 290,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            clipBehavior: Clip.none,
-            itemCount: recommended.length,
-            separatorBuilder: (context, index) => const SizedBox(width: 16),
-            itemBuilder: (context, index) {
-              final recipe = recommended[index];
-              return _buildRecommendedCard(recipe);
-            },
+        if (recommended.isEmpty)
+          _buildEmptySection(context, 'Belum ada resep terbaru saat ini.')
+        else
+          SizedBox(
+            height: 290,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              clipBehavior: Clip.none,
+              itemCount: recommended.length,
+              separatorBuilder: (context, index) => const SizedBox(width: 16),
+              itemBuilder: (context, index) {
+                final recipe = recommended[index];
+                return _buildRecommendedCard(context, recipe);
+              },
+            ),
           ),
-        ),
         const SizedBox(height: 28),
 
-        // Section 2: Categories Bar
+        // Section 2: Kategori
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Text(
-              'Categories',
+              'Kategori',
               style: Theme.of(context).textTheme.headlineMedium,
             ),
             TextButton(
               onPressed: widget.onNavigateToExplore,
-              child: const Text(
-                'See All',
+              child: Text(
+                'Lihat Semua',
                 style: TextStyle(
-                  color: AppColors.primary,
+                  color: colors.primary,
                   fontWeight: FontWeight.bold,
                   fontSize: 13,
                 ),
@@ -234,10 +251,10 @@ class _BerandaScreenState extends State<BerandaScreen> {
                       _selectedCategory = cat;
                     });
                   },
-                  backgroundColor: AppColors.surfaceContainer,
-                  selectedColor: AppColors.inverseSurface,
+                  backgroundColor: colors.surfaceContainer,
+                  selectedColor: context.activeChipBg,
                   labelStyle: TextStyle(
-                    color: isActive ? Colors.white : AppColors.onSurfaceVariant,
+                    color: isActive ? Colors.white : colors.onSurfaceVariant,
                     fontWeight: FontWeight.w600,
                     fontSize: 13,
                   ),
@@ -246,7 +263,8 @@ class _BerandaScreenState extends State<BerandaScreen> {
                     side: BorderSide.none,
                   ),
                   showCheckmark: false,
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
                 ),
               );
             }).toList(),
@@ -254,27 +272,31 @@ class _BerandaScreenState extends State<BerandaScreen> {
         ),
         const SizedBox(height: 20),
 
-        // Section 3: Popular Recipe Showcase (Tri-Card Row)
-        SizedBox(
-          height: 210,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            clipBehavior: Clip.none,
-            itemCount: showcase.length,
-            separatorBuilder: (context, index) => const SizedBox(width: 12),
-            itemBuilder: (context, index) {
-              final item = showcase[index];
-              return _buildShowcaseCard(item);
-            },
+        // Section 3: Popular Recipe Showcase
+        if (showcase.isEmpty)
+          _buildEmptySection(
+              context, 'Belum ada resep pada kategori $_selectedCategory.')
+        else
+          SizedBox(
+            height: 218,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              clipBehavior: Clip.none,
+              itemCount: showcase.length,
+              separatorBuilder: (context, index) => const SizedBox(width: 12),
+              itemBuilder: (context, index) {
+                final item = showcase[index];
+                return _buildShowcaseCard(context, item);
+              },
+            ),
           ),
-        ),
         const SizedBox(height: 24),
 
         // Cari resep berdasarkan bahan.
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: AppColors.surfaceContainerLow,
+            color: colors.surfaceContainerLow,
             borderRadius: BorderRadius.circular(24),
           ),
           child: Row(
@@ -286,25 +308,31 @@ class _BerandaScreenState extends State<BerandaScreen> {
                   color: AppColors.primary,
                   shape: BoxShape.circle,
                 ),
-                child: const Icon(Icons.kitchen_outlined, color: Colors.white, size: 22),
+                child: const Icon(Icons.kitchen_outlined,
+                    color: Colors.white, size: 22),
               ),
-              const SizedBox(width: 14),
+              const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       'Bingung mau masak apa?',
-                      style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontSize: 14),
+                      style: Theme.of(context)
+                          .textTheme
+                          .headlineSmall
+                          ?.copyWith(fontSize: 14),
                     ),
                     const SizedBox(height: 2),
-                    const Text(
+                    Text(
                       'Cari resep dari bahan di kulkasmu.',
-                      style: TextStyle(color: AppColors.onSurfaceVariant, fontSize: 12),
+                      style: TextStyle(
+                          color: colors.onSurfaceVariant, fontSize: 12),
                     ),
                   ],
                 ),
               ),
+              const SizedBox(width: 8),
               ElevatedButton(
                 onPressed: () => AiFridgeSheet.show(
                   context,
@@ -314,14 +342,15 @@ class _BerandaScreenState extends State<BerandaScreen> {
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppColors.primaryContainer,
                   foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(20),
                   ),
                 ),
                 child: const Text(
                   'Cocokkan bahan',
-                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
                 ),
               ),
             ],
@@ -332,14 +361,30 @@ class _BerandaScreenState extends State<BerandaScreen> {
     );
   }
 
-  Widget _buildRecommendedCard(Recipe recipe) {
+  Widget _buildEmptySection(BuildContext context, String message) {
+    final colors = context.colors;
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: colors.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Text(
+        message,
+        textAlign: TextAlign.center,
+        style: TextStyle(color: colors.secondary, fontSize: 13),
+      ),
+    );
+  }
+
+  Widget _buildRecommendedCard(BuildContext context, Recipe recipe) {
     return GestureDetector(
       onTap: () => widget.onSelectRecipe(recipe),
       child: Container(
         width: 220,
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: AppColors.inverseSurface,
+          color: context.platterSurface,
           borderRadius: BorderRadius.circular(32),
           boxShadow: [
             BoxShadow(
@@ -356,20 +401,22 @@ class _BerandaScreenState extends State<BerandaScreen> {
             // Top Favorite Toggle
             Align(
               alignment: Alignment.topRight,
-              child: GestureDetector(
-                onTap: () => widget.onToggleFavorite(recipe.id),
-                child: Container(
-                  width: 34,
-                  height: 34,
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.12),
-                    shape: BoxShape.circle,
-                  ),
-                  child: Icon(
-                    recipe.isFavorite ? Icons.favorite : Icons.favorite_border,
-                    color: recipe.isFavorite ? const Color(0xFFFF4D6D) : Colors.white70,
-                    size: 18,
-                  ),
+              child: IconButton(
+                tooltip: recipe.isFavorite
+                    ? 'Hapus dari favorit'
+                    : 'Simpan ke favorit',
+                onPressed: () => widget.onToggleFavorite(recipe.id),
+                icon: Icon(
+                  recipe.isFavorite ? Icons.favorite : Icons.favorite_border,
+                  color: recipe.isFavorite
+                      ? const Color(0xFFFF4D6D)
+                      : Colors.white70,
+                  size: 18,
+                ),
+                style: IconButton.styleFrom(
+                  backgroundColor: Colors.white.withValues(alpha: 0.12),
+                  minimumSize: const Size(38, 38),
+                  padding: const EdgeInsets.all(8),
                 ),
               ),
             ),
@@ -377,13 +424,16 @@ class _BerandaScreenState extends State<BerandaScreen> {
             // Circular Food Plate
             Center(
               child: Container(
-                width: 130,
-                height: 130,
+                width: 126,
+                height: 126,
                 padding: const EdgeInsets.all(3),
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   gradient: LinearGradient(
-                    colors: [Colors.white.withValues(alpha: 0.15), Colors.transparent],
+                    colors: [
+                      Colors.white.withValues(alpha: 0.15),
+                      Colors.transparent
+                    ],
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
                   ),
@@ -409,24 +459,31 @@ class _BerandaScreenState extends State<BerandaScreen> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Text(
-                        recipe.category,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 10,
-                          fontWeight: FontWeight.w600,
+                    Flexible(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Text(
+                          recipe.category,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 10,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                       ),
                     ),
+                    const SizedBox(width: 6),
                     Row(
                       children: [
-                        const Icon(Icons.thumb_up, color: AppColors.primaryFixedDim, size: 13),
+                        const Icon(Icons.thumb_up,
+                            color: AppColors.primaryFixedDim, size: 13),
                         const SizedBox(width: 4),
                         Text(
                           recipe.likes,
@@ -468,14 +525,14 @@ class _BerandaScreenState extends State<BerandaScreen> {
     );
   }
 
-  Widget _buildShowcaseCard(Recipe item) {
+  Widget _buildShowcaseCard(BuildContext context, Recipe item) {
     return GestureDetector(
       onTap: () => widget.onSelectRecipe(item),
       child: Container(
-        width: 154,
+        width: 158,
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: AppColors.inverseSurface,
+          color: context.platterSurface,
           borderRadius: BorderRadius.circular(24),
           boxShadow: [
             BoxShadow(
@@ -494,7 +551,8 @@ class _BerandaScreenState extends State<BerandaScreen> {
               children: [
                 Row(
                   children: [
-                    const Icon(Icons.thumb_up, color: AppColors.primaryFixedDim, size: 12),
+                    const Icon(Icons.thumb_up,
+                        color: AppColors.primaryFixedDim, size: 12),
                     const SizedBox(width: 3),
                     Text(
                       item.likes,
@@ -506,20 +564,23 @@ class _BerandaScreenState extends State<BerandaScreen> {
                     ),
                   ],
                 ),
-                GestureDetector(
-                  onTap: () => widget.onToggleFavorite(item.id),
-                  child: Container(
-                    width: 26,
-                    height: 26,
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.12),
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(
-                      item.isFavorite ? Icons.favorite : Icons.favorite_border,
-                      color: item.isFavorite ? const Color(0xFFFF4D6D) : Colors.white60,
-                      size: 14,
-                    ),
+                IconButton(
+                  tooltip: item.isFavorite
+                      ? 'Hapus dari favorit'
+                      : 'Simpan ke favorit',
+                  onPressed: () => widget.onToggleFavorite(item.id),
+                  icon: Icon(
+                    item.isFavorite ? Icons.favorite : Icons.favorite_border,
+                    color: item.isFavorite
+                        ? const Color(0xFFFF4D6D)
+                        : Colors.white60,
+                    size: 16,
+                  ),
+                  style: IconButton.styleFrom(
+                    backgroundColor: Colors.white.withValues(alpha: 0.12),
+                    minimumSize: const Size(34, 34),
+                    padding: const EdgeInsets.all(6),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   ),
                 ),
               ],
@@ -527,8 +588,8 @@ class _BerandaScreenState extends State<BerandaScreen> {
             Center(
               child: AppCachedImage(
                 imageUrl: item.image,
-                width: 78,
-                height: 78,
+                width: 74,
+                height: 74,
                 isCircle: true,
               ),
             ),
@@ -536,14 +597,17 @@ class _BerandaScreenState extends State<BerandaScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                   decoration: BoxDecoration(
                     color: Colors.white.withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Text(
                     item.category,
-                    style: const TextStyle(color: Colors.white70, fontSize: 9),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: Colors.white70, fontSize: 10),
                   ),
                 ),
                 const SizedBox(height: 3),

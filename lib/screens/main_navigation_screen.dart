@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:cloud_firestore/cloud_firestore.dart' show DocumentSnapshot;
 import 'package:flutter/material.dart';
 import '../models/recipe_model.dart';
 import '../models/user_model.dart';
@@ -65,7 +66,9 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
   bool _loadingMoreRecipes = false;
   int _catalogRequest = 0;
   List<Recipe> _personalRecipes = [];
+  DocumentSnapshot<Map<String, dynamic>>? _nextPersonalDoc;
   bool _loadingPersonalRecipes = false;
+  bool _loadingMorePersonal = false;
   String? _personalRecipesError;
   int _personalRequest = 0;
   Map<String, DateTime> _favoriteDates = {};
@@ -126,6 +129,8 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     _editingRecipe = null;
     _pendingUploadAfterLogin = false;
     _personalRecipes = [];
+    _nextPersonalDoc = null;
+    _loadingMorePersonal = false;
     _favoriteDates = {};
     _likedIds = {};
   }
@@ -191,11 +196,15 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     bool isCurrent() => mounted && !_loggingOut &&
         uid == _currentUserId && request == _catalogRequest;
     try {
-      final (page, dates, likes) = await (
-        RecipeService.fetchRecipes(),
-        uid == null ? Future.value(<String, DateTime>{}) : RecipeService.fetchFavoriteDates(uid),
-        uid == null ? Future.value(<String>{}) : RecipeService.fetchLikedIds(uid),
-      ).wait;
+      final page = await RecipeService.fetchRecipes();
+      if (!isCurrent()) return;
+      final pageIds = page.recipes.map((r) => r.id).toList();
+      final (dates, likes) = uid == null || pageIds.isEmpty
+          ? (<String, DateTime>{}, <String>{})
+          : await (
+              RecipeService.fetchFavoriteDates(uid, recipeIds: pageIds),
+              RecipeService.fetchLikedIds(uid, recipeIds: pageIds),
+            ).wait;
       if (!isCurrent()) return;
       setState(() {
         _favoriteDates = dates;
@@ -209,8 +218,8 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     } catch (e) {
       if (!isCurrent()) return;
       final error = switch (e) {
-        ParallelWaitError(errors: (AsyncError? catalog, AsyncError? favorites, AsyncError? likes)) =>
-          catalog?.error ?? favorites?.error ?? likes?.error ?? e,
+        ParallelWaitError(errors: (AsyncError? favorites, AsyncError? likes)) =>
+          favorites?.error ?? likes?.error ?? e,
         _ => e,
       };
       setState(() {
@@ -241,9 +250,20 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
       final page = await RecipeService.fetchRecipes(after: next);
       if (!isCurrent()) return;
       final loaded = _recipes.map((r) => r.id).toSet();
+      final incoming = page.recipes.where((r) => loaded.add(r.id)).toList();
+      final incomingIds = incoming.map((r) => r.id).toList();
+      final (dates, likes) = uid == null || incomingIds.isEmpty
+          ? (<String, DateTime>{}, <String>{})
+          : await (
+              RecipeService.fetchFavoriteDates(uid, recipeIds: incomingIds),
+              RecipeService.fetchLikedIds(uid, recipeIds: incomingIds),
+            ).wait;
+      if (!isCurrent()) return;
       setState(() {
+        _favoriteDates.addAll(dates);
+        _likedIds.addAll(likes);
         _recipePage = page;
-        _recipes.addAll(page.recipes.where((r) => loaded.add(r.id)).map(_withRecipeActivity));
+        _recipes.addAll(incoming.map(_withRecipeActivity));
       });
     } catch (e) {
       if (isCurrent()) _showToast(RecipeService.errorMessage(e));
@@ -262,34 +282,103 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
       _currentMode = AppMode.user;
       _userNavIndex = index;
       _personalRecipes = [];
+      _nextPersonalDoc = null;
       _personalRecipesError = null;
       _loadingPersonalRecipes = false;
+      _loadingMorePersonal = false;
     });
     if (_showsPersonalRecipes && !_loadingRecipes) _loadPersonalRecipes();
   }
 
-  Future<void> _loadPersonalRecipes() async {
+  Future<void> _loadPersonalRecipes({bool more = false}) async {
     final uid = _currentUserId;
     if (uid == null || !RecipeService.isReady) return;
-    final request = ++_personalRequest;
+    if (more && (_loadingMorePersonal || _loadingPersonalRecipes || _nextPersonalDoc == null)) {
+      return;
+    }
+    final request = more ? _personalRequest : ++_personalRequest;
     final index = _userNavIndex;
+    final cursor = more ? _nextPersonalDoc : null;
     bool isCurrent() => mounted && !_loggingOut && uid == _currentUserId &&
         _showsPersonalRecipes && index == _userNavIndex && request == _personalRequest;
     setState(() {
-      _loadingPersonalRecipes = true;
+      if (more) {
+        _loadingMorePersonal = true;
+      } else {
+        _loadingPersonalRecipes = true;
+        _nextPersonalDoc = null;
+      }
       _personalRecipesError = null;
     });
     try {
-      final recipes = index == 3
-          ? await RecipeService.fetchRecipesById(_favoriteDates.keys)
-          : await RecipeService.fetchOwnRecipes(uid);
-      if (isCurrent()) {
-        setState(() => _personalRecipes = recipes.map(_withRecipeActivity).toList());
+      if (index == 3) {
+        final favPage = await RecipeService.fetchFavoriteDatesPage(uid, after: cursor);
+        if (!isCurrent()) return;
+        final favIds = favPage.dates.keys.toList();
+        final (recipes, likes) = favIds.isEmpty
+            ? (<Recipe>[], <String>{})
+            : await (
+                RecipeService.fetchRecipesById(favIds),
+                RecipeService.fetchLikedIds(uid, recipeIds: favIds),
+              ).wait;
+        if (!isCurrent()) return;
+        setState(() {
+          if (!more && favPage.next == null) {
+            _favoriteDates = {...favPage.dates};
+          } else {
+            _favoriteDates.addAll(favPage.dates);
+          }
+          _likedIds.addAll(likes);
+          _nextPersonalDoc = favPage.next;
+          final mapped = recipes.map(_withRecipeActivity).toList();
+          if (more) {
+            final existing = _personalRecipes.map((r) => r.id).toSet();
+            _personalRecipes.addAll(mapped.where((r) => existing.add(r.id)));
+          } else {
+            _personalRecipes = mapped;
+          }
+          _recipes = _recipes.map(_withRecipeActivity).toList();
+        });
+      } else {
+        final ownPage = await RecipeService.fetchOwnRecipesPage(uid, after: cursor);
+        if (!isCurrent()) return;
+        final ownIds = ownPage.recipes.map((r) => r.id).toList();
+        final (dates, likes) = ownIds.isEmpty
+            ? (<String, DateTime>{}, <String>{})
+            : await (
+                RecipeService.fetchFavoriteDates(uid, recipeIds: ownIds),
+                RecipeService.fetchLikedIds(uid, recipeIds: ownIds),
+              ).wait;
+        if (!isCurrent()) return;
+        setState(() {
+          _favoriteDates.addAll(dates);
+          _likedIds.addAll(likes);
+          _nextPersonalDoc = ownPage.next;
+          final mapped = ownPage.recipes.map(_withRecipeActivity).toList();
+          if (more) {
+            final existing = _personalRecipes.map((r) => r.id).toSet();
+            _personalRecipes.addAll(mapped.where((r) => existing.add(r.id)));
+          } else {
+            _personalRecipes = mapped;
+          }
+        });
       }
     } catch (e) {
-      if (isCurrent()) setState(() => _personalRecipesError = RecipeService.errorMessage(e));
+      if (isCurrent()) {
+        final message = RecipeService.errorMessage(e);
+        if (more) {
+          _showToast(message);
+        } else {
+          setState(() => _personalRecipesError = message);
+        }
+      }
     } finally {
-      if (isCurrent()) setState(() => _loadingPersonalRecipes = false);
+      if (isCurrent()) {
+        setState(() {
+          _loadingPersonalRecipes = false;
+          _loadingMorePersonal = false;
+        });
+      }
     }
   }
 
@@ -331,92 +420,96 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     showModalBottomSheet(
       context: context,
       backgroundColor: Colors.transparent,
-      builder: (context) => Container(
-        padding: const EdgeInsets.all(24),
-        decoration: BoxDecoration(
-          color: widget.darkMode
-              ? AppColors.darkSurfaceContainer
-              : AppColors.surface,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
-        ),
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 56,
-                height: 56,
-                decoration: const BoxDecoration(
-                  color: AppColors.primaryFixed,
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(Icons.lock_person,
-                    color: AppColors.primary, size: 28),
-              ),
-              const SizedBox(height: 16),
-              const Text(
-                'Masuk Akun Diperlukan',
-                style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 8),
-              const Text(
-                'Untuk menyimpan favorit atau mengunggah resep, silakan masuk atau daftarkan akun terlebih dahulu.',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                    color: AppColors.onSurfaceVariant,
-                    fontSize: 13,
-                    height: 1.4),
-              ),
-              const SizedBox(height: 22),
-              ElevatedButton(
-                onPressed: () {
-                  Navigator.pop(context);
-                  setState(() {
-                    _pendingUploadAfterLogin = forUpload;
-                    _currentMode = AppMode.auth;
-                    _authScreen = 'register'; // Registrasi terlebih dahulu!
-                  });
-                },
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.primary,
-                  foregroundColor: Colors.white,
-                  minimumSize: const Size(double.infinity, 48),
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(24)),
-                ),
-                child: const Text('Daftar Akun Baru (Registrasi)',
-                    style: TextStyle(fontWeight: FontWeight.bold)),
-              ),
-              const SizedBox(height: 10),
-              OutlinedButton(
-                onPressed: () {
-                  Navigator.pop(context);
-                  setState(() {
-                    _pendingUploadAfterLogin = forUpload;
-                    _currentMode = AppMode.auth;
-                    _authScreen = 'login';
-                  });
-                },
-                style: OutlinedButton.styleFrom(
-                  minimumSize: const Size(double.infinity, 48),
-                  side: const BorderSide(color: AppColors.primary),
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(24)),
-                ),
-                child: const Text('Sudah Punya Akun? Masuk',
-                    style: TextStyle(
-                        color: AppColors.primary, fontWeight: FontWeight.bold)),
-              ),
-              const SizedBox(height: 8),
-              TextButton(
-                onPressed: () => Navigator.pop(context),
-                child: const Text('Nanti Saja (Lanjut sebagai Tamu)',
-                    style: TextStyle(color: AppColors.secondary)),
-              ),
-            ],
+      builder: (context) {
+        final colors = context.colors;
+        return Container(
+          padding: const EdgeInsets.all(24),
+          decoration: BoxDecoration(
+            color: colors.surfaceContainerLowest,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
           ),
-        ),
-      ),
+          child: SafeArea(
+            top: false,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 56,
+                    height: 56,
+                    decoration: BoxDecoration(
+                      color: context.primaryBadgeBg,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(Icons.lock_person,
+                        color: context.primaryBadgeFg, size: 28),
+                  ),
+                  const SizedBox(height: 16),
+                  Text(
+                    'Masuk Akun Diperlukan',
+                    style: Theme.of(context).textTheme.headlineMedium,
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Untuk menyimpan favorit atau mengunggah resep, silakan masuk atau daftarkan akun terlebih dahulu.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                        color: colors.onSurfaceVariant,
+                        fontSize: 13,
+                        height: 1.4),
+                  ),
+                  const SizedBox(height: 22),
+                  ElevatedButton(
+                    onPressed: () {
+                      Navigator.pop(context);
+                      setState(() {
+                        _pendingUploadAfterLogin = forUpload;
+                        _currentMode = AppMode.auth;
+                        _authScreen = 'register';
+                      });
+                    },
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.primary,
+                      foregroundColor: Colors.white,
+                      minimumSize: const Size(double.infinity, 48),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(24)),
+                    ),
+                    child: const Text('Daftar Akun Baru (Registrasi)',
+                        style: TextStyle(fontWeight: FontWeight.bold)),
+                  ),
+                  const SizedBox(height: 10),
+                  OutlinedButton(
+                    onPressed: () {
+                      Navigator.pop(context);
+                      setState(() {
+                        _pendingUploadAfterLogin = forUpload;
+                        _currentMode = AppMode.auth;
+                        _authScreen = 'login';
+                      });
+                    },
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(double.infinity, 48),
+                      side: BorderSide(color: colors.primary),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(24)),
+                    ),
+                    child: Text('Sudah Punya Akun? Masuk',
+                        style: TextStyle(
+                            color: colors.primary, fontWeight: FontWeight.bold)),
+                  ),
+                  const SizedBox(height: 8),
+                  TextButton(
+                    onPressed: () => Navigator.pop(context),
+                    child: Text('Nanti Saja (Lanjut sebagai Tamu)',
+                        style: TextStyle(color: colors.secondary)),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 
@@ -693,6 +786,10 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
             onSelectRecipe: _selectRecipe,
             onToggleFavorite: _toggleFavorite,
             onShowToast: _showToast,
+            onLoadMore: _nextPersonalDoc == null
+                ? null
+                : () => _loadPersonalRecipes(more: true),
+            loadingMore: _loadingMorePersonal,
           );
           break;
         case 4:
@@ -709,6 +806,10 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
             onToggleDarkMode: widget.onToggleDarkMode,
             onSelectRecipe: _selectRecipe,
             onDeleteRecipe: _deleteRecipe,
+            onLoadMore: _nextPersonalDoc == null
+                ? null
+                : () => _loadPersonalRecipes(more: true),
+            loadingMore: _loadingMorePersonal,
             onEditRecipe: (recipe) {
               if (!_isLoggedIn || !recipe.isMyRecipe || _offlineMode) {
                 _showToast(
@@ -811,38 +912,40 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
               bottom: 24,
               left: 20,
               right: 20,
-              child: Center(
-                child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
-                  decoration: BoxDecoration(
-                    color: AppColors.inverseSurface,
-                    borderRadius: BorderRadius.circular(24),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.2),
-                        blurRadius: 14,
-                        offset: const Offset(0, 4),
-                      ),
-                    ],
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(Icons.check_circle,
-                          color: AppColors.primaryFixedDim, size: 18),
-                      const SizedBox(width: 8),
-                      Flexible(
-                        child: Text(
-                          _toastMessage!,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
+              child: IgnorePointer(
+                child: Center(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 18, vertical: 10),
+                    decoration: BoxDecoration(
+                      color: AppColors.inverseSurface,
+                      borderRadius: BorderRadius.circular(24),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.2),
+                          blurRadius: 14,
+                          offset: const Offset(0, 4),
+                        ),
+                      ],
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.check_circle,
+                            color: AppColors.primaryFixedDim, size: 18),
+                        const SizedBox(width: 8),
+                        Flexible(
+                          child: Text(
+                            _toastMessage!,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -883,13 +986,12 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
 
   Widget? _buildBottomNav() {
     if (_currentMode == AppMode.auth) return null;
+    final colors = context.colors;
 
     if (_currentMode == AppMode.admin) {
       return Container(
         decoration: BoxDecoration(
-          color: widget.darkMode
-              ? AppColors.darkSurfaceContainer
-              : AppColors.surface,
+          color: colors.surfaceContainerLowest,
           boxShadow: [
             BoxShadow(
               color: Colors.black.withValues(alpha: 0.05),
@@ -902,17 +1004,18 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
           child: BottomNavigationBar(
             currentIndex: _adminNavIndex,
             onTap: (index) => setState(() => _adminNavIndex = index),
-            selectedItemColor: AppColors.primary,
-            unselectedItemColor: AppColors.secondary,
+            selectedItemColor: colors.primary,
+            unselectedItemColor: colors.secondary,
             backgroundColor: Colors.transparent,
             elevation: 0,
             type: BottomNavigationBarType.fixed,
             items: const [
               BottomNavigationBarItem(
-                  icon: Icon(Icons.menu_book), label: 'Recipes'),
-              BottomNavigationBarItem(icon: Icon(Icons.group), label: 'Users'),
+                  icon: Icon(Icons.menu_book), label: 'Resep'),
               BottomNavigationBarItem(
-                  icon: Icon(Icons.tune), label: 'Settings'),
+                  icon: Icon(Icons.group), label: 'Pengguna'),
+              BottomNavigationBarItem(
+                  icon: Icon(Icons.tune), label: 'Pengaturan'),
             ],
           ),
         ),
@@ -922,9 +1025,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     // User Mode Navigation Bar
     return Container(
       decoration: BoxDecoration(
-        color: widget.darkMode
-            ? AppColors.darkSurfaceContainer
-            : AppColors.surface,
+        color: colors.surfaceContainerLowest,
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.05),
@@ -942,29 +1043,37 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
               _buildNavItem(Icons.home, 'Beranda', 0),
               _buildNavItem(Icons.explore, 'Eksplor', 1),
               // Center Add Recipe FAB with Auth Guard!
-              GestureDetector(
-                onTap: _onTapUpload,
-                child: Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(
-                    color: _userNavIndex == 2
-                        ? AppColors.primary
-                        : AppColors.surfaceContainerHigh,
-                    shape: BoxShape.circle,
-                    boxShadow: [
-                      BoxShadow(
-                        color: AppColors.primary.withValues(alpha: 0.25),
-                        blurRadius: 8,
-                        offset: const Offset(0, 4),
+              Tooltip(
+                message: 'Unggah resep',
+                child: Semantics(
+                  button: true,
+                  label: 'Unggah resep',
+                  child: GestureDetector(
+                    onTap: _onTapUpload,
+                    child: Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        color: _userNavIndex == 2
+                            ? colors.primary
+                            : colors.surfaceContainerHigh,
+                        shape: BoxShape.circle,
+                        boxShadow: [
+                          BoxShadow(
+                            color: colors.primary.withValues(alpha: 0.25),
+                            blurRadius: 8,
+                            offset: const Offset(0, 4),
+                          ),
+                        ],
                       ),
-                    ],
-                  ),
-                  child: Icon(
-                    Icons.add,
-                    color:
-                        _userNavIndex == 2 ? Colors.white : AppColors.onSurface,
-                    size: 24,
+                      child: Icon(
+                        Icons.add,
+                        color: _userNavIndex == 2
+                            ? Colors.white
+                            : colors.onSurface,
+                        size: 24,
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -979,6 +1088,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
 
   Widget _buildNavItem(IconData icon, String label, int index) {
     final active = _userNavIndex == index;
+    final colors = context.colors;
     return InkWell(
       onTap: () => _openUserTab(index),
       borderRadius: BorderRadius.circular(16),
@@ -989,14 +1099,14 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
           children: [
             Icon(
               icon,
-              color: active ? AppColors.primary : AppColors.onSurfaceVariant,
+              color: active ? colors.primary : colors.onSurfaceVariant,
               size: 24,
             ),
             const SizedBox(height: 2),
             Text(
               label,
               style: TextStyle(
-                color: active ? AppColors.primary : AppColors.onSurfaceVariant,
+                color: active ? colors.primary : colors.onSurfaceVariant,
                 fontSize: 10,
                 fontWeight: active ? FontWeight.bold : FontWeight.w500,
               ),

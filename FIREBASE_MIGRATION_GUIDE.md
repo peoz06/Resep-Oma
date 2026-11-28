@@ -87,34 +87,17 @@ Di Firebase Console → **Build → Storage → Get started**:
 - Pilih lokasi yang sama dengan Firestore.
 - Klik **Done**.
 
-### 2h. Google Sign-In di Windows/Linux (OAuth loopback)
+### 2h. Google Sign-In di Windows/Linux
 
-Plugin `google_sign_in` **tidak menyediakan implementasi untuk Windows/Linux**, jadi aplikasi
-menjalankan alur OAuth 2.0 sendiri lewat `lib/services/auth_service.dart` →
-`lib/services/google_auth_desktop.dart`:
+Plugin `google_sign_in` **tidak menyediakan implementasi untuk Windows/Linux**.
+OAuth client bertipe **Web application** juga mewajibkan redirect URI cocok persis
+sehingga loopback dengan port acak (`http://127.0.0.1:<port>/callback`) dapat ditolak
+dengan `redirect_uri_mismatch`.
 
-1. Aplikasi membuka server HTTP kecil di `http://127.0.0.1:<port>/callback`.
-2. Browser sistem dibuka ke halaman `accounts.google.com` dengan
-   `response_type=id_token` (alur implicit, **tanpa `client_secret`** — aman dibagikan di aplikasi desktop).
-3. Google mengembalikan `id_token` ke halaman bridge → diteruskan ke aplikasi.
-4. Aplikasi memverifikasi token: `iss`, `aud` (client ID), `nonce` acak, dan `exp`.
-   Timeout proses: **3 menit**.
-
-**Yang harus disiapkan di Google Cloud Console** (APIs & Services → Credentials →
-OAuth 2.0 Client IDs → buat/klik client bertipe **Web application**, client ID harus sama dengan
-yang dipakai Firebase / `android/app/google-services.json`):
-
-- **Authorized redirect URIs** → tambahkan:
-  ```
-  http://127.0.0.1
-  ```
-  Google secara khusus mengizinkan redirect URI *loopback* dengan port bebas (port yang dipakai
-  aplikasi dibuat dinamis), jadi cukup daftarkan `http://127.0.0.1` (boleh juga `http://localhost`).
-- Client ID tersebut harus persis sama dengan nilai `DesktopGoogleAuth.clientId`
-  (`581136907560-umfvnf7fekg18qtjhmuh07ie3st1nuci.apps.googleusercontent.com`).
-
-Jika redirect URI belum terdaftar, browser akan menampilkan error *"The redirect URI in the
-request, ... does not match the ones authorized for the OAuth client"* dan proses login berhenti.
+Untuk rilis minimum, **login Google di Windows/Linux dinonaktifkan** (`AuthService.isGoogleSignInSupported == false`);
+pengguna desktop masuk menggunakan **Email & Kata Sandi**. Jika dukungan Google desktop
+diperlukan di masa depan, gunakan OAuth client bertipe **Desktop app** dengan alur
+Authorization Code + PKCE sesuai dokumentasi resmi Google.
 
 ## 3. Install FlutterFire CLI & jalankan configure
 

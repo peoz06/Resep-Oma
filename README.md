@@ -57,8 +57,10 @@ Panduan lanjutan:
 
 - Resep publik: cari/filter, unggah/edit/hapus, galeri, draf teks (satu per akun;
   foto harus dipilih ulang), favorit, suka dan recook sekali per akun.
-  Katalog memuat 25 resep per halaman; pencarian dan pengurutan Eksplor memakai
-  resep yang sudah dimuat. Favorit dan Resep Saya dibaca terpisah dari katalog.
+  Mengedit isi resep yang terverifikasi otomatis mencabut tanda verifikasi sampai
+  admin meninjau ulang. Katalog, Favorit, dan Resep Saya masing-masing memuat 25
+  dokumen per halaman; pencarian dan pengurutan memakai resep yang sudah dimuat.
+  Tab Favorit membaca ulang daftar dari server agar perubahan antarperangkat sinkron.
 - Pencocokan resep dari bahan kulkas, tanpa model AI. Form terbit mendukung
   maksimal 12 bahan dan 12 langkah.
 - Ulasan dan rating 1–5, ikuti koki, salin ringkasan resep untuk dibagikan,
@@ -133,7 +135,7 @@ Tes rules emulator beserta prasyarat Node/Java dijelaskan di
 - Verifikasi email tersedia, tetapi akun lama yang belum diverifikasi belum
   ditolak otomatis. Perubahan email baru tercermin pada profil setelah tautan
   dikonfirmasi dan sesi berikutnya memuat ulang profil.
-- AI berbasis Gemini, login Apple, pencarian suara, Firebase Linux, dan edit
-  resep orang lain oleh admin sengaja tidak diubah.
+- AI berbasis Gemini, login Apple, pencarian suara, login Google desktop (Windows/Linux),
+  Firebase Linux, dan edit resep orang lain oleh admin sengaja tidak aktif.
 - Tes lokal tidak membuktikan upload bucket live, login email/Google nyata,
   logout otomatis dua sesi Flutter, atau build seluruh platform.

@@ -41,8 +41,34 @@ class AppColors {
   static const Color darkSurfaceContainerLow = Color(0xFF202126);
   static const Color darkSurfaceContainer = Color(0xFF26272D);
   static const Color darkSurfaceContainerHigh = Color(0xFF2F3037);
+  static const Color darkSurfaceContainerHighest = Color(0xFF3A3B44);
   static const Color darkOnSurface = Color(0xFFF2F0F4);
   static const Color darkOnSurfaceVariant = Color(0xFFC8C5CD);
+  static const Color darkSecondary = Color(0xFFA6A3AF);
+  static const Color darkOutline = Color(0xFF8E8A96);
+  static const Color darkError = Color(0xFFFFB4AB);
+  static const Color darkOnError = Color(0xFF690005);
+  static const Color darkErrorContainer = Color(0xFF6E1418);
+  static const Color darkOnErrorContainer = Color(0xFFFFDAD6);
+}
+
+extension AppThemeContext on BuildContext {
+  ColorScheme get colors => Theme.of(this).colorScheme;
+  bool get isDark => Theme.of(this).brightness == Brightness.dark;
+
+  /// Warna kartu gelap bergaya piring (platter) yang tetap terpisah jelas di mode gelap.
+  Color get platterSurface =>
+      isDark ? AppColors.darkSurfaceContainer : AppColors.inverseSurface;
+
+  /// Latar & warna aksen untuk badge/chip bernuansa primary yang ramah mode gelap.
+  Color get primaryBadgeBg =>
+      isDark ? AppColors.primary.withValues(alpha: 0.25) : AppColors.primaryFixed;
+  Color get primaryBadgeFg =>
+      isDark ? AppColors.primaryFixedDim : AppColors.primary;
+
+  /// Warna chip aktif (pill gelap pada light mode, primary kontras pada dark mode).
+  Color get activeChipBg =>
+      isDark ? AppColors.primaryContainer : AppColors.inverseSurface;
 }
 
 class AppTheme {
@@ -61,11 +87,20 @@ class AppTheme {
         secondaryContainer: AppColors.secondaryContainer,
         onSecondaryContainer: AppColors.onSurface,
         surface: AppColors.surface,
+        surfaceContainerLowest: AppColors.surfaceContainerLowest,
+        surfaceContainerLow: AppColors.surfaceContainerLow,
+        surfaceContainer: AppColors.surfaceContainer,
+        surfaceContainerHigh: AppColors.surfaceContainerHigh,
+        surfaceContainerHighest: AppColors.surfaceContainerHighest,
         onSurface: AppColors.onSurface,
         onSurfaceVariant: AppColors.onSurfaceVariant,
+        inverseSurface: AppColors.inverseSurface,
+        onInverseSurface: AppColors.inverseOnSurface,
         outline: AppColors.outline,
         error: AppColors.error,
         onError: Colors.white,
+        errorContainer: AppColors.errorContainer,
+        onErrorContainer: AppColors.onErrorContainer,
       ),
       textTheme: GoogleFonts.plusJakartaSansTextTheme(base.textTheme).copyWith(
         displayLarge: GoogleFonts.plusJakartaSans(
@@ -127,6 +162,18 @@ class AppTheme {
           borderRadius: BorderRadius.circular(20),
         ),
       ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: AppColors.surfaceContainerLowest,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(24),
+        ),
+      ),
+      bottomSheetTheme: const BottomSheetThemeData(
+        backgroundColor: AppColors.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+        ),
+      ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: AppColors.surfaceContainerLow,
@@ -149,14 +196,25 @@ class AppTheme {
         onPrimary: Colors.white,
         primaryContainer: AppColors.primary,
         onPrimaryContainer: Colors.white,
-        secondary: AppColors.secondary,
-        onSecondary: Colors.white,
+        secondary: AppColors.darkSecondary,
+        onSecondary: AppColors.darkSurface,
+        secondaryContainer: AppColors.darkSurfaceContainerHigh,
+        onSecondaryContainer: AppColors.darkOnSurface,
         surface: AppColors.darkSurface,
+        surfaceContainerLowest: AppColors.darkSurfaceContainerLowest,
+        surfaceContainerLow: AppColors.darkSurfaceContainerLow,
+        surfaceContainer: AppColors.darkSurfaceContainer,
+        surfaceContainerHigh: AppColors.darkSurfaceContainerHigh,
+        surfaceContainerHighest: AppColors.darkSurfaceContainerHighest,
         onSurface: AppColors.darkOnSurface,
         onSurfaceVariant: AppColors.darkOnSurfaceVariant,
-        outline: AppColors.outline,
-        error: AppColors.error,
-        onError: Colors.white,
+        inverseSurface: AppColors.darkSurfaceContainerHigh,
+        onInverseSurface: AppColors.darkOnSurface,
+        outline: AppColors.darkOutline,
+        error: AppColors.darkError,
+        onError: AppColors.darkOnError,
+        errorContainer: AppColors.darkErrorContainer,
+        onErrorContainer: AppColors.darkOnErrorContainer,
       ),
       textTheme: GoogleFonts.plusJakartaSansTextTheme(base.textTheme).copyWith(
         displayLarge: GoogleFonts.plusJakartaSans(
@@ -193,7 +251,23 @@ class AppTheme {
         bodySmall: GoogleFonts.plusJakartaSans(
           fontSize: 12,
           fontWeight: FontWeight.w400,
-          color: AppColors.secondary,
+          color: AppColors.darkSecondary,
+        ),
+        labelLarge: GoogleFonts.plusJakartaSans(
+          fontSize: 14,
+          fontWeight: FontWeight.w600,
+          color: AppColors.darkOnSurface,
+        ),
+        labelMedium: GoogleFonts.plusJakartaSans(
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+          color: AppColors.darkOnSurfaceVariant,
+        ),
+        labelSmall: GoogleFonts.plusJakartaSans(
+          fontSize: 10,
+          fontWeight: FontWeight.w600,
+          color: AppColors.darkSecondary,
+          letterSpacing: 0.2,
         ),
       ),
       cardTheme: CardThemeData(
@@ -202,6 +276,29 @@ class AppTheme {
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(20),
         ),
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: AppColors.darkSurfaceContainerLow,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(24),
+        ),
+      ),
+      bottomSheetTheme: const BottomSheetThemeData(
+        backgroundColor: AppColors.darkSurfaceContainerLowest,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+        ),
+      ),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: AppColors.darkSurfaceContainerLow,
+        hintStyle: const TextStyle(color: AppColors.darkSecondary),
+        labelStyle: const TextStyle(color: AppColors.darkOnSurfaceVariant),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(16),
+          borderSide: BorderSide.none,
+        ),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       ),
     );
   }

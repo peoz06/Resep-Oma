@@ -458,6 +458,10 @@ test('Hanya admin aktif dapat mengubah role orang lain dan verifikasi resep', as
   await assertFails(updateDoc(at(signedIn('owner'), 'recipes/recipe1'), { verified: true }));
   await assertSucceeds(updateDoc(at(signedIn('admin'), 'recipes/recipe1'), { verified: true }));
   await assertFails(updateDoc(at(signedIn('suspendedAdmin'), 'recipes/recipe1'), { verified: false }));
+  // Pemilik tidak dapat mengubah isi resep terverifikasi tanpa mencabut verifikasi.
+  await assertFails(updateDoc(at(signedIn('owner'), 'recipes/recipe1'), { title: 'Sup Diubah' }));
+  await assertSucceeds(updateDoc(at(signedIn('owner'), 'recipes/recipe1'), { title: 'Sup Diubah', verified: false }));
+  assert.equal((await getDoc(at(guest(), 'recipes/recipe1'))).data().verified, false);
 });
 
 test('Resep baru wajib belum terverifikasi dan penghitung awal nol', async () => {

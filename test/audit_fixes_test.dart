@@ -15,6 +15,7 @@ import 'package:dapurkita/screens/profil_screen.dart';
 import 'package:dapurkita/screens/unggah_resep_screen.dart';
 import 'package:dapurkita/services/auth_service.dart';
 import 'package:dapurkita/services/firebase_service.dart';
+import 'package:dapurkita/services/google_auth_desktop.dart';
 import 'package:dapurkita/services/recipe_service.dart';
 import 'package:dapurkita/theme/app_theme.dart';
 import 'package:dapurkita/widgets/app_cached_image.dart';
@@ -653,5 +654,262 @@ void main() {
     await tester.pumpWidget(profile('Oma Baru'));
     await tester.pumpAndSettle();
     expect(counts, 2);
+  });
+
+  test('Edit resep mencabut tanda verifikasi menjadi false', () async {
+    await FirebaseAuth.instance.signInWithEmailAndPassword(
+      email: 'oma@example.com', password: 'secret123',
+    );
+    List<fs.InternalTransactionCommand>? committed;
+    const id = 'audit-edit-verify';
+    const channel = MethodChannel(
+      'plugins.flutter.io/firebase_firestore/transaction/$id',
+      StandardMethodCodec(fs.PigeonCodec()),
+    );
+    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    void emit(Map<String, Object?> event) {
+      unawaited(messenger.handlePlatformMessage(
+        channel.name, channel.codec.encodeSuccessEnvelope(event), (_) {},
+      ));
+    }
+    messenger.setMockMessageHandler(channel.name, (message) async {
+      final method = const StandardMessageCodec().readValue(ReadBuffer(message!));
+      if (method == 'listen') emit({'appName': '[DEFAULT]'});
+      return channel.codec.encodeSuccessEnvelope(null);
+    });
+    _host('transactionCreate', (_) => id);
+    _host('transactionGet', (args) => _doc(args[2]! as String, {..._recipe, 'verified': true}));
+    _host('transactionStoreResult', (args) {
+      committed = (args[2]! as List).cast<fs.InternalTransactionCommand>();
+      emit({'complete': true});
+      return null;
+    });
+
+    final result = await RecipeService.saveRecipe(
+      recipeId: 'r1',
+      authorId: 'owner',
+      title: 'Sup Ayam Diubah',
+      description: 'Diperbarui',
+      category: 'Nusantara',
+      cookTime: '20 menit',
+      servings: '3 porsi',
+      difficulty: 'Mudah',
+      image: 'https://example.com/sup.jpg',
+      ingredients: const [{'name': 'Ayam', 'amount': '500 g'}],
+      steps: const [{'title': 'Rebus', 'description': 'Rebus matang'}],
+    );
+    expect(result.ok, isTrue);
+    expect(committed, hasLength(1));
+    expect(committed!.single.path, 'recipes/r1');
+    expect(committed!.single.data!['verified'], isFalse);
+  });
+
+  testWidgets('Hapus draf dari Profil tidak menghapus versi lebih baru dari perangkat lain', (tester) async {
+    await FirebaseAuth.instance.signInWithEmailAndPassword(
+      email: 'oma@example.com', password: 'secret123',
+    );
+    Map<String, dynamic>? draft = {
+      ..._recipe, 'title': 'Draf Lama', 'updatedAt': Timestamp(1, 0), 'revision': 'rev-lama',
+    };
+    _host('documentReferenceGet', (args) {
+      final path = (args[1]! as fs.DocumentReferenceRequest).path;
+      return _doc(path, path == 'drafts/owner' ? draft : _profile);
+    });
+    _host('aggregateQuery', (_) => [fs.AggregateQueryResponse(type: fs.AggregateType.count, value: 0)]);
+    _host('documentReferenceDelete', (_) => fail('Hapus draf wajib memakai transaksi revisi'));
+    _draftTransaction(() => _doc('drafts/owner', draft), (commands) {
+      if (commands.isNotEmpty) draft = null;
+    });
+
+    String? toast;
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: ProfilScreen(
+      recipes: const [], isLoggedIn: true, userId: 'owner', userName: 'Oma',
+      onSelectRecipe: (_) {}, onDeleteRecipe: (_) {}, onEditRecipe: (_) {},
+      onNavigateToUpload: () {}, onNavigateToFavorites: () {}, onNavigateToAdmin: () {},
+      onLogout: () {}, onLogin: () {}, onShowToast: (msg) => toast = msg,
+    ))));
+    await tester.pumpAndSettle();
+    expect(find.text('Draf: Draf Lama'), findsOneWidget);
+
+    // Perangkat lain menyimpan versi baru sebelum pengguna mengonfirmasi hapus.
+    await tester.tap(find.byTooltip('Hapus draf'));
+    await tester.pumpAndSettle();
+    draft = {...draft!, 'title': 'Draf Baru', 'revision': 'rev-baru'};
+    await tester.tap(find.widgetWithText(TextButton, 'Hapus'));
+    await tester.pumpAndSettle();
+
+    expect(draft?['title'], 'Draf Baru');
+    expect(toast, contains('lebih baru'));
+    expect(find.text('Draf: Draf Baru'), findsOneWidget);
+  });
+
+  test('Transaksi sosial toggleLike dan markRecook menulis penghitung, aktivitas, dan notifikasi', () async {
+    await FirebaseAuth.instance.signInWithEmailAndPassword(
+      email: 'oma@example.com', password: 'secret123',
+    );
+    final store = <String, Map<String, dynamic>>{
+      'recipes/r1': {..._recipe, 'authorId': 'koki-lain', 'likesCount': 2, 'recooksCount': 0},
+    };
+    var txSeq = 0;
+    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    _host('transactionCreate', (_) {
+      final txId = 'social-${++txSeq}';
+      final channel = MethodChannel(
+        'plugins.flutter.io/firebase_firestore/transaction/$txId',
+        const StandardMethodCodec(fs.PigeonCodec()),
+      );
+      void emit(Map<String, Object?> event) {
+        unawaited(messenger.handlePlatformMessage(
+          channel.name, channel.codec.encodeSuccessEnvelope(event), (_) {},
+        ));
+      }
+      messenger.setMockMessageHandler(channel.name, (message) async {
+        final method = const StandardMessageCodec().readValue(ReadBuffer(message!));
+        if (method == 'listen') emit({'appName': '[DEFAULT]'});
+        return channel.codec.encodeSuccessEnvelope(null);
+      });
+      return txId;
+    });
+    _host('transactionGet', (args) {
+      final path = args[2]! as String;
+      return _doc(path, store[path]);
+    });
+    _host('transactionStoreResult', (args) {
+      final txId = args[0]! as String;
+      final ok = args[1] == fs.InternalTransactionResult.success;
+      final commands = ((args[2] as List?) ?? const []).cast<fs.InternalTransactionCommand>();
+      if (ok) {
+        for (final cmd in commands) {
+          if (cmd.type == fs.InternalTransactionType.deleteType) {
+            store.remove(cmd.path);
+          } else if (cmd.type == fs.InternalTransactionType.update) {
+            store[cmd.path] = {...?store[cmd.path], ...?cmd.data?.cast<String, dynamic>()};
+          } else {
+            store[cmd.path] = {...?cmd.data?.cast<String, dynamic>()};
+          }
+        }
+      }
+      final channel = MethodChannel(
+        'plugins.flutter.io/firebase_firestore/transaction/$txId',
+        const StandardMethodCodec(fs.PigeonCodec()),
+      );
+      unawaited(messenger.handlePlatformMessage(
+        channel.name,
+        channel.codec.encodeSuccessEnvelope(
+          ok ? {'complete': true} : {'error': {'code': 'aborted', 'message': 'failed'}},
+        ),
+        (_) {},
+      ));
+      return null;
+    });
+
+    // Like pertama: menaikkan likesCount, membuat dokumen likes dan notifikasi.
+    expect(await RecipeService.toggleLike('owner', 'r1'), isTrue);
+    expect(store['recipes/r1']?['likesCount'], 3);
+    expect(store.containsKey('likes/owner__r1'), isTrue);
+    expect(store['notifications/like-owner__r1']?['recipientId'], 'koki-lain');
+
+    // Unlike: menurunkan likesCount dan menghapus dokumen likes.
+    expect(await RecipeService.toggleLike('owner', 'r1'), isFalse);
+    expect(store['recipes/r1']?['likesCount'], 2);
+    expect(store.containsKey('likes/owner__r1'), isFalse);
+
+    // Recook pertama berhasil; recook kedua ditolak karena sudah ada.
+    final firstRecook = await RecipeService.markRecook('owner', 'r1');
+    expect(firstRecook.ok, isTrue);
+    expect(store['recipes/r1']?['recooksCount'], 1);
+    expect(store.containsKey('recooks/owner__r1'), isTrue);
+    expect(store['notifications/recook-owner__r1']?['kind'], 'recook');
+
+    final duplicateRecook = await RecipeService.markRecook('owner', 'r1');
+    expect(duplicateRecook.ok, isFalse);
+    expect(store['recipes/r1']?['recooksCount'], 1);
+
+    // Penolakan bila resep tidak ditemukan.
+    expect(await RecipeService.toggleLike('owner', 'tidak-ada'), isNull);
+  });
+
+  test('Halaman hasil callback OAuth desktop meng-escape HTML/XSS', () {
+    final html = DesktopGoogleAuth.buildResultPage(
+      ok: false,
+      message: 'Error: <img src=x onerror=alert(1)>',
+    );
+    expect(html, isNot(contains('<img src=x')));
+    expect(html, contains('&lt;img src=x onerror=alert(1)&gt;'));
+  });
+
+  testWidgets('Mode gelap detail resep memakai warna permukaan gelap bukan kartu putih', (tester) async {
+    final recipe = Recipe.fromFirestore('r1', _recipe);
+    await tester.pumpWidget(MaterialApp(
+      theme: AppTheme.lightTheme(),
+      darkTheme: AppTheme.darkTheme(),
+      themeMode: ThemeMode.dark,
+      home: Scaffold(
+        body: RecipeDetailSheet(
+          recipe: recipe,
+          onToggleFavorite: () async => true,
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    final ingredientsHeading = find.text('Bahan-Bahan');
+    expect(ingredientsHeading, findsOneWidget);
+    final card = find.ancestor(
+      of: ingredientsHeading,
+      matching: find.byWidgetPredicate((widget) =>
+          widget is Container &&
+          widget.decoration is BoxDecoration &&
+          (widget.decoration! as BoxDecoration).borderRadius == BorderRadius.circular(24)),
+    );
+    final box = tester.widget<Container>(card.first).decoration! as BoxDecoration;
+    expect(box.color, AppColors.darkSurfaceContainerLowest);
+    expect(box.color, isNot(AppColors.surfaceContainerLowest));
+  });
+
+  testWidgets('Tab Favorit membaca ulang favorit dari server dan mendukung pagination', (tester) async {
+    tester.view.physicalSize = const Size(500, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await FirebaseAuth.instance.signInWithEmailAndPassword(
+      email: 'oma@example.com', password: 'secret123',
+    );
+    var favQueries = 0;
+    _host('queryGet', (args) {
+      final path = args[1] as String;
+      final params = args[3]! as fs.InternalQueryParameters;
+      if (path == 'recipes') {
+        if (params.where?.isNotEmpty == true) {
+          return _query([
+            _doc('recipes/fav-lain', {..._recipe, 'title': 'Rendang Perangkat B'}),
+          ]);
+        }
+        return _query([_doc('recipes/r1', _recipe)]);
+      }
+      if (path == 'favorites') {
+        favQueries++;
+        if (favQueries == 1) return _query();
+        return _query([
+          _doc('favorites/owner__fav-lain', {
+            'uid': 'owner', 'recipeId': 'fav-lain', 'createdAt': Timestamp(10, 0),
+          }),
+        ]);
+      }
+      return _query();
+    });
+
+    await tester.pumpWidget(MaterialApp(
+      theme: AppTheme.lightTheme(),
+      home: MainNavigationScreen(darkMode: false, onToggleDarkMode: (_) {}),
+    ));
+    await tester.pumpAndSettle();
+
+    // Buka tab Favorit setelah perangkat lain menambahkan 'fav-lain'.
+    await tester.tap(find.text('Favorit'));
+    await tester.pumpAndSettle();
+    expect(favQueries, greaterThanOrEqualTo(2));
+    expect(find.text('Rendang Perangkat B'), findsOneWidget);
   });
 }
