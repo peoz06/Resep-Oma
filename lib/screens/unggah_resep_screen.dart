@@ -175,49 +175,55 @@ class _UnggahResepScreenState extends State<UnggahResepScreen> {
     return showModalBottomSheet<ImageSource>(
       context: context,
       backgroundColor: Colors.transparent,
-      builder: (context) => Container(
-        padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
-        decoration: const BoxDecoration(
-          color: AppColors.surface,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 40,
-              height: 4,
-              decoration: BoxDecoration(
-                color: AppColors.outline,
-                borderRadius: BorderRadius.circular(2),
-              ),
+      builder: (context) {
+        final colors = context.colors;
+        return Container(
+          padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
+          decoration: BoxDecoration(
+            color: colors.surfaceContainerLowest,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+          ),
+          child: SafeArea(
+            top: false,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: colors.outline,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  'Pilih Sumber Foto',
+                  style: Theme.of(context).textTheme.headlineSmall,
+                ),
+                const SizedBox(height: 8),
+                ListTile(
+                  leading: Icon(Icons.photo_library_outlined,
+                      color: colors.primary),
+                  title: const Text('Pilih dari Galeri'),
+                  onTap: () => Navigator.pop(context, ImageSource.gallery),
+                ),
+                ListTile(
+                  leading: Icon(Icons.photo_camera_outlined,
+                      color: colors.primary),
+                  title: const Text('Ambil dengan Kamera'),
+                  onTap: () => Navigator.pop(context, ImageSource.camera),
+                ),
+                TextButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: Text('Batal',
+                      style: TextStyle(color: colors.secondary)),
+                ),
+              ],
             ),
-            const SizedBox(height: 16),
-            const Text(
-              'Pilih Sumber Foto',
-              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-            ),
-            const SizedBox(height: 8),
-            ListTile(
-              leading: const Icon(Icons.photo_library_outlined,
-                  color: AppColors.primary),
-              title: const Text('Pilih dari Galeri'),
-              onTap: () => Navigator.pop(context, ImageSource.gallery),
-            ),
-            ListTile(
-              leading: const Icon(Icons.photo_camera_outlined,
-                  color: AppColors.primary),
-              title: const Text('Ambil dengan Kamera'),
-              onTap: () => Navigator.pop(context, ImageSource.camera),
-            ),
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Batal',
-                  style: TextStyle(color: AppColors.secondary)),
-            ),
-          ],
-        ),
-      ),
+          ),
+        );
+      },
     );
   }
 
@@ -235,15 +241,17 @@ class _UnggahResepScreenState extends State<UnggahResepScreen> {
     );
   }
 
-  void _addIngredientDialog([Ingredient? ingredient]) {
-    if (ingredient == null && _ingredients.length >= RecipeService.maxRecipeRows) {
-      widget.onShowToast?.call('Maksimal ${RecipeService.maxRecipeRows} bahan per resep.');
+  Future<void> _addIngredientDialog([Ingredient? ingredient]) async {
+    if (ingredient == null &&
+        _ingredients.length >= RecipeService.maxRecipeRows) {
+      widget.onShowToast
+          ?.call('Maksimal ${RecipeService.maxRecipeRows} bahan per resep.');
       return;
     }
     final nameCtrl = TextEditingController(text: ingredient?.name);
     final amountCtrl = TextEditingController(text: ingredient?.amount);
 
-    showDialog(
+    await showDialog<void>(
       context: context,
       builder: (context) => AlertDialog(
         title: Text(
@@ -254,12 +262,14 @@ class _UnggahResepScreenState extends State<UnggahResepScreen> {
           children: [
             TextField(
               controller: nameCtrl,
+              textInputAction: TextInputAction.next,
               decoration: const InputDecoration(
                   labelText: 'Nama Bahan (mis. Rumput Laut)'),
             ),
             const SizedBox(height: 10),
             TextField(
               controller: amountCtrl,
+              textInputAction: TextInputAction.done,
               decoration:
                   const InputDecoration(labelText: 'Takaran (mis. 2 lembar)'),
             ),
@@ -272,25 +282,27 @@ class _UnggahResepScreenState extends State<UnggahResepScreen> {
           ),
           ElevatedButton(
             onPressed: () {
-              if (nameCtrl.text.trim().isNotEmpty) {
-                setState(() {
-                  final updated = Ingredient(
-                    id: ingredient?.id ??
-                        DateTime.now().millisecondsSinceEpoch.toString(),
-                    name: nameCtrl.text.trim(),
-                    amount: amountCtrl.text.trim().isEmpty
-                        ? 'Secukupnya'
-                        : amountCtrl.text.trim(),
-                  );
-                  if (ingredient == null) {
-                    _ingredients.add(updated);
-                  } else {
-                    _ingredients[_ingredients.indexOf(ingredient)] = updated;
-                  }
-                });
-                Navigator.pop(context);
-                widget.onShowToast?.call('Bahan masakan disimpan');
+              if (nameCtrl.text.trim().isEmpty) {
+                widget.onShowToast?.call('Mohon isi nama bahan terlebih dahulu.');
+                return;
               }
+              setState(() {
+                final updated = Ingredient(
+                  id: ingredient?.id ??
+                      DateTime.now().millisecondsSinceEpoch.toString(),
+                  name: nameCtrl.text.trim(),
+                  amount: amountCtrl.text.trim().isEmpty
+                      ? 'Secukupnya'
+                      : amountCtrl.text.trim(),
+                );
+                if (ingredient == null) {
+                  _ingredients.add(updated);
+                } else {
+                  _ingredients[_ingredients.indexOf(ingredient)] = updated;
+                }
+              });
+              Navigator.pop(context);
+              widget.onShowToast?.call('Bahan masakan disimpan');
             },
             child: Text(ingredient == null ? 'Tambah' : 'Simpan'),
           ),
@@ -299,15 +311,16 @@ class _UnggahResepScreenState extends State<UnggahResepScreen> {
     );
   }
 
-  void _addStepDialog([CookingStep? step]) {
+  Future<void> _addStepDialog([CookingStep? step]) async {
     if (step == null && _steps.length >= RecipeService.maxRecipeRows) {
-      widget.onShowToast?.call('Maksimal ${RecipeService.maxRecipeRows} langkah per resep.');
+      widget.onShowToast
+          ?.call('Maksimal ${RecipeService.maxRecipeRows} langkah per resep.');
       return;
     }
     final titleCtrl = TextEditingController(text: step?.title);
     final descCtrl = TextEditingController(text: step?.description);
 
-    showDialog(
+    await showDialog<void>(
       context: context,
       builder: (context) => AlertDialog(
         title: Text(
@@ -318,6 +331,7 @@ class _UnggahResepScreenState extends State<UnggahResepScreen> {
           children: [
             TextField(
               controller: titleCtrl,
+              textInputAction: TextInputAction.next,
               decoration: const InputDecoration(
                   labelText: 'Judul Langkah (mis. Penyajian)'),
             ),
@@ -325,7 +339,8 @@ class _UnggahResepScreenState extends State<UnggahResepScreen> {
             TextField(
               controller: descCtrl,
               maxLines: 3,
-              decoration: const InputDecoration(labelText: 'Instruksi Langkah'),
+              decoration:
+                  const InputDecoration(labelText: 'Instruksi Langkah'),
             ),
           ],
         ),
@@ -336,28 +351,31 @@ class _UnggahResepScreenState extends State<UnggahResepScreen> {
           ),
           ElevatedButton(
             onPressed: () {
-              if (descCtrl.text.trim().isNotEmpty ||
-                  titleCtrl.text.trim().isNotEmpty) {
-                setState(() {
-                  final updated = CookingStep(
-                    id: step?.id ??
-                        DateTime.now().millisecondsSinceEpoch.toString(),
-                    title: titleCtrl.text.trim().isEmpty
-                        ? 'Tahap Memasak ${_steps.length + 1}'
-                        : titleCtrl.text.trim(),
-                    description: descCtrl.text.trim().isEmpty
-                        ? 'Lanjutkan proses memasak.'
-                        : descCtrl.text.trim(),
-                  );
-                  if (step == null) {
-                    _steps.add(updated);
-                  } else {
-                    _steps[_steps.indexOf(step)] = updated;
-                  }
-                });
-                Navigator.pop(context);
-                widget.onShowToast?.call('Langkah memasak disimpan');
+              if (descCtrl.text.trim().isEmpty &&
+                  titleCtrl.text.trim().isEmpty) {
+                widget.onShowToast
+                    ?.call('Mohon isi judul atau instruksi langkah.');
+                return;
               }
+              setState(() {
+                final updated = CookingStep(
+                  id: step?.id ??
+                      DateTime.now().millisecondsSinceEpoch.toString(),
+                  title: titleCtrl.text.trim().isEmpty
+                      ? 'Tahap Memasak ${_steps.length + 1}'
+                      : titleCtrl.text.trim(),
+                  description: descCtrl.text.trim().isEmpty
+                      ? 'Lanjutkan proses memasak.'
+                      : descCtrl.text.trim(),
+                );
+                if (step == null) {
+                  _steps.add(updated);
+                } else {
+                  _steps[_steps.indexOf(step)] = updated;
+                }
+              });
+              Navigator.pop(context);
+              widget.onShowToast?.call('Langkah memasak disimpan');
             },
             child: Text(step == null ? 'Tambah' : 'Simpan'),
           ),
@@ -463,7 +481,14 @@ class _UnggahResepScreenState extends State<UnggahResepScreen> {
       // Bersihkan form
       _titleController.clear();
       _descController.clear();
+      _timeController.clear();
+      _servingsController.clear();
       setState(() {
+        _selectedCategory = '';
+        _difficulty = null;
+        _heroPhoto = '';
+        _subPhotos = [];
+        _draftVersion = null;
         _ingredients.clear();
         _steps.clear();
       });
@@ -487,6 +512,7 @@ class _UnggahResepScreenState extends State<UnggahResepScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.colors;
     final form = ListView(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
       children: [
@@ -494,47 +520,50 @@ class _UnggahResepScreenState extends State<UnggahResepScreen> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: AppColors.primaryFixed,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: const Row(
-                    children: [
-                      Icon(Icons.local_fire_department,
-                          color: AppColors.primary, size: 14),
-                      SizedBox(width: 4),
-                      Text(
-                        'KREASI DAPUR',
-                        style: TextStyle(
-                          color: AppColors.primary,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 10,
-                          letterSpacing: 0.5,
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: context.primaryBadgeBg,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.local_fire_department,
+                            color: context.primaryBadgeFg, size: 14),
+                        const SizedBox(width: 4),
+                        Text(
+                          'KREASI DAPUR',
+                          style: TextStyle(
+                            color: context.primaryBadgeFg,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 10,
+                            letterSpacing: 0.5,
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
-                const SizedBox(height: 6),
-                Text(widget.recipe == null ? 'Upload Resep' : 'Edit Resep',
-                    style: Theme.of(context).textTheme.headlineLarge),
-              ],
+                  const SizedBox(height: 6),
+                  Text(widget.recipe == null ? 'Unggah Resep' : 'Edit Resep',
+                      style: Theme.of(context).textTheme.headlineLarge),
+                ],
+              ),
             ),
             Container(
               width: 44,
               height: 44,
-              decoration: const BoxDecoration(
-                color: AppColors.surfaceContainerHigh,
+              decoration: BoxDecoration(
+                color: colors.surfaceContainerHigh,
                 shape: BoxShape.circle,
               ),
-              child: const Icon(Icons.restaurant,
-                  color: AppColors.onSurfaceVariant, size: 22),
+              child: Icon(Icons.restaurant,
+                  color: colors.onSurfaceVariant, size: 22),
             ),
           ],
         ),
@@ -543,16 +572,38 @@ class _UnggahResepScreenState extends State<UnggahResepScreen> {
           widget.recipe == null
               ? 'Bagikan kelezatan dan rahasia racikan bumbu spesialmu ke komunitas kuliner.'
               : 'Perbarui resep Anda, lalu simpan perubahan.',
-          style:
-              const TextStyle(color: AppColors.onSurfaceVariant, fontSize: 13),
+          style: TextStyle(color: colors.onSurfaceVariant, fontSize: 13),
         ),
+        if (widget.recipe?.verified == true) ...[
+          const SizedBox(height: 10),
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: colors.surfaceContainerLow,
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Row(
+              children: [
+                Icon(Icons.info_outline, size: 18, color: colors.primary),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Menyimpan perubahan pada resep terverifikasi akan mencabut tanda verifikasi sampai ditinjau ulang admin.',
+                    style:
+                        TextStyle(color: colors.onSurfaceVariant, fontSize: 12),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
         const SizedBox(height: 20),
 
         // Hero Photo Upload Card
         Container(
           padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(
-            color: AppColors.inverseSurface,
+            color: context.platterSurface,
             borderRadius: BorderRadius.circular(32),
             boxShadow: [
               BoxShadow(
@@ -570,7 +621,7 @@ class _UnggahResepScreenState extends State<UnggahResepScreen> {
                   const Row(
                     children: [
                       Icon(Icons.add_a_photo,
-                          color: AppColors.primary, size: 16),
+                          color: AppColors.primaryFixedDim, size: 16),
                       SizedBox(width: 6),
                       Text(
                         'FOTO UTAMA RESEP',
@@ -600,44 +651,47 @@ class _UnggahResepScreenState extends State<UnggahResepScreen> {
               const SizedBox(height: 18),
 
               // Platter Avatar
-              GestureDetector(
-                onTap: _pickHeroPhoto,
-                child: Stack(
-                  clipBehavior: Clip.none,
-                  alignment: Alignment.center,
-                  children: [
-                    Container(
-                      width: 150,
-                      height: 150,
-                      padding: const EdgeInsets.all(4),
-                      decoration: const BoxDecoration(
-                        shape: BoxShape.circle,
-                        gradient: LinearGradient(
-                          colors: [AppColors.primary, Colors.white24],
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                        ),
-                      ),
-                      child: AppCachedImage(
-                        imageUrl: _heroPhoto,
-                        isCircle: true,
-                        allowLocal: true,
-                      ),
-                    ),
-                    Positioned(
-                      top: 4,
-                      right: 4,
-                      child: Container(
-                        padding: const EdgeInsets.all(6),
-                        decoration: BoxDecoration(
-                          color: Colors.black.withValues(alpha: 0.7),
+              Tooltip(
+                message: 'Pilih foto utama resep',
+                child: GestureDetector(
+                  onTap: _pickHeroPhoto,
+                  child: Stack(
+                    clipBehavior: Clip.none,
+                    alignment: Alignment.center,
+                    children: [
+                      Container(
+                        width: 150,
+                        height: 150,
+                        padding: const EdgeInsets.all(4),
+                        decoration: const BoxDecoration(
                           shape: BoxShape.circle,
+                          gradient: LinearGradient(
+                            colors: [AppColors.primary, Colors.white24],
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                          ),
                         ),
-                        child: const Icon(Icons.favorite,
-                            color: AppColors.primary, size: 16),
+                        child: AppCachedImage(
+                          imageUrl: _heroPhoto,
+                          isCircle: true,
+                          allowLocal: true,
+                        ),
                       ),
-                    ),
-                  ],
+                      Positioned(
+                        bottom: 4,
+                        right: 4,
+                        child: Container(
+                          padding: const EdgeInsets.all(7),
+                          decoration: const BoxDecoration(
+                            color: AppColors.primary,
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(Icons.camera_alt,
+                              color: Colors.white, size: 16),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
               const SizedBox(height: 20),
@@ -647,44 +701,51 @@ class _UnggahResepScreenState extends State<UnggahResepScreen> {
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   ..._subPhotos.map((photo) {
-                    return GestureDetector(
-                      onTap: () {
-                        final prev = _heroPhoto;
-                        setState(() {
-                          _heroPhoto = photo;
-                          _subPhotos = _subPhotos
-                              .map((p) => p == photo ? prev : p)
-                              .toList();
-                        });
-                      },
-                      child: Container(
-                        width: 44,
-                        height: 44,
-                        margin: const EdgeInsets.symmetric(horizontal: 4),
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          border: Border.all(color: Colors.white24, width: 1.5),
-                        ),
-                        child: AppCachedImage(
-                          imageUrl: photo,
-                          isCircle: true,
-                          allowLocal: true,
+                    return Tooltip(
+                      message: 'Jadikan foto utama',
+                      child: GestureDetector(
+                        onTap: () {
+                          final prev = _heroPhoto;
+                          setState(() {
+                            _heroPhoto = photo;
+                            _subPhotos = _subPhotos
+                                .map((p) => p == photo ? prev : p)
+                                .toList();
+                          });
+                        },
+                        child: Container(
+                          width: 44,
+                          height: 44,
+                          margin: const EdgeInsets.symmetric(horizontal: 4),
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            border:
+                                Border.all(color: Colors.white24, width: 1.5),
+                          ),
+                          child: AppCachedImage(
+                            imageUrl: photo,
+                            isCircle: true,
+                            allowLocal: true,
+                          ),
                         ),
                       ),
                     );
                   }),
-                  GestureDetector(
-                    onTap: _pickSubPhoto,
-                    child: Container(
-                      width: 44,
-                      height: 44,
-                      margin: const EdgeInsets.symmetric(horizontal: 4),
-                      decoration: const BoxDecoration(
-                        color: Colors.white12,
-                        shape: BoxShape.circle,
+                  Tooltip(
+                    message: 'Tambah foto pendamping',
+                    child: GestureDetector(
+                      onTap: _pickSubPhoto,
+                      child: Container(
+                        width: 44,
+                        height: 44,
+                        margin: const EdgeInsets.symmetric(horizontal: 4),
+                        decoration: const BoxDecoration(
+                          color: Colors.white12,
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(Icons.add,
+                            color: Colors.white, size: 20),
                       ),
-                      child:
-                          const Icon(Icons.add, color: Colors.white, size: 20),
                     ),
                   ),
                 ],
@@ -692,6 +753,7 @@ class _UnggahResepScreenState extends State<UnggahResepScreen> {
               const SizedBox(height: 12),
               const Text(
                 'Format JPG, PNG atau WebP (Rasio 1:1 direkomendasikan)',
+                textAlign: TextAlign.center,
                 style: TextStyle(color: Colors.white54, fontSize: 11),
               ),
             ],
@@ -703,7 +765,7 @@ class _UnggahResepScreenState extends State<UnggahResepScreen> {
         Container(
           padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(
-            color: AppColors.surfaceContainerLowest,
+            color: colors.surfaceContainerLowest,
             borderRadius: BorderRadius.circular(28),
             boxShadow: [
               BoxShadow(
@@ -717,8 +779,7 @@ class _UnggahResepScreenState extends State<UnggahResepScreen> {
             children: [
               Row(
                 children: [
-                  const Icon(Icons.edit_note,
-                      color: AppColors.primary, size: 22),
+                  Icon(Icons.edit_note, color: colors.primary, size: 22),
                   const SizedBox(width: 8),
                   Text('Detail Resep',
                       style: Theme.of(context).textTheme.headlineSmall),
@@ -730,13 +791,14 @@ class _UnggahResepScreenState extends State<UnggahResepScreen> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Text('Nama Resep *',
-                      style:
-                          TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+                  Text('Nama Resep *',
+                      style: TextStyle(
+                          fontWeight: FontWeight.w600,
+                          fontSize: 13,
+                          color: colors.onSurface)),
                   Text(
                     '${_titleController.text.length}/60',
-                    style:
-                        const TextStyle(color: AppColors.outline, fontSize: 11),
+                    style: TextStyle(color: colors.outline, fontSize: 11),
                   ),
                 ],
               ),
@@ -756,8 +818,11 @@ class _UnggahResepScreenState extends State<UnggahResepScreen> {
               const SizedBox(height: 14),
 
               // Description Field
-              const Text('Deskripsi Singkat',
-                  style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+              Text('Deskripsi Singkat',
+                  style: TextStyle(
+                      fontWeight: FontWeight.w600,
+                      fontSize: 13,
+                      color: colors.onSurface)),
               const SizedBox(height: 6),
               TextField(
                 controller: _descController,
@@ -770,8 +835,11 @@ class _UnggahResepScreenState extends State<UnggahResepScreen> {
               const SizedBox(height: 16),
 
               // Category Pills
-              const Text('Kategori Masakan',
-                  style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+              Text('Kategori Masakan',
+                  style: TextStyle(
+                      fontWeight: FontWeight.w600,
+                      fontSize: 13,
+                      color: colors.onSurface)),
               const SizedBox(height: 8),
               SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
@@ -786,12 +854,11 @@ class _UnggahResepScreenState extends State<UnggahResepScreen> {
                         onSelected: (val) {
                           if (val) setState(() => _selectedCategory = cat);
                         },
-                        selectedColor: AppColors.inverseSurface,
-                        backgroundColor: AppColors.surfaceContainerHigh,
+                        selectedColor: context.activeChipBg,
+                        backgroundColor: colors.surfaceContainerHigh,
                         labelStyle: TextStyle(
-                          color: active
-                              ? Colors.white
-                              : AppColors.onSurfaceVariant,
+                          color:
+                              active ? Colors.white : colors.onSurfaceVariant,
                           fontWeight: FontWeight.w600,
                           fontSize: 12,
                         ),
@@ -810,36 +877,48 @@ class _UnggahResepScreenState extends State<UnggahResepScreen> {
               // Triple Metrics
               Row(
                 children: [
-                  _buildMetricInput(
-                      'Waktu', Icons.timer, AppColors.primary, _timeController),
+                  _buildMetricInput(context, 'Waktu', Icons.timer,
+                      colors.primary, _timeController),
                   const SizedBox(width: 8),
-                  _buildMetricInput('Porsi', Icons.group, AppColors.tertiary,
-                      _servingsController),
+                  _buildMetricInput(context, 'Porsi', Icons.group,
+                      AppColors.tertiaryContainer, _servingsController),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 10),
                       decoration: BoxDecoration(
-                        color: AppColors.surfaceContainerLow,
+                        color: colors.surfaceContainerLow,
                         borderRadius: BorderRadius.circular(16),
                       ),
                       child: Column(
                         children: [
-                          const Icon(Icons.equalizer, color: AppColors.primaryContainer, size: 20),
+                          Icon(Icons.equalizer,
+                              color: colors.primary, size: 20),
                           const SizedBox(height: 4),
-                          const Text('Tingkat', style: TextStyle(color: AppColors.secondary, fontSize: 11)),
+                          Text('Tingkat',
+                              style: TextStyle(
+                                  color: colors.secondary, fontSize: 11)),
                           DropdownButtonFormField<String>(
                             key: ValueKey(_difficulty),
                             initialValue: _difficulty,
                             isExpanded: true,
                             hint: Text(widget.recipe?.difficulty ?? 'Pilih',
                                 style: const TextStyle(fontSize: 12)),
-                            decoration: const InputDecoration(isDense: true, border: InputBorder.none,
-                                contentPadding: EdgeInsets.symmetric(vertical: 4), filled: false),
+                            decoration: const InputDecoration(
+                                isDense: true,
+                                border: InputBorder.none,
+                                contentPadding:
+                                    EdgeInsets.symmetric(vertical: 4),
+                                filled: false),
                             items: const ['Mudah', 'Sedang', 'Sulit']
-                                .map((value) => DropdownMenuItem(value: value, child: Text(value,
-                                    style: const TextStyle(fontSize: 12)))).toList(),
-                            onChanged: (value) => setState(() => _difficulty = value),
+                                .map((value) => DropdownMenuItem(
+                                    value: value,
+                                    child: Text(value,
+                                        style: const TextStyle(fontSize: 12))))
+                                .toList(),
+                            onChanged: (value) =>
+                                setState(() => _difficulty = value),
                           ),
                         ],
                       ),
@@ -856,7 +935,7 @@ class _UnggahResepScreenState extends State<UnggahResepScreen> {
         Container(
           padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(
-            color: AppColors.surfaceContainerLowest,
+            color: colors.surfaceContainerLowest,
             borderRadius: BorderRadius.circular(28),
             boxShadow: [
               BoxShadow(
@@ -871,8 +950,7 @@ class _UnggahResepScreenState extends State<UnggahResepScreen> {
                 children: [
                   Row(
                     children: [
-                      const Icon(Icons.kitchen,
-                          color: AppColors.primary, size: 20),
+                      Icon(Icons.kitchen, color: colors.primary, size: 20),
                       const SizedBox(width: 8),
                       Text('Bahan-Bahan',
                           style: Theme.of(context).textTheme.headlineSmall),
@@ -882,13 +960,13 @@ class _UnggahResepScreenState extends State<UnggahResepScreen> {
                     padding:
                         const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                     decoration: BoxDecoration(
-                      color: AppColors.primaryFixed,
+                      color: context.primaryBadgeBg,
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Text(
                       '${_ingredients.length} Bahan',
-                      style: const TextStyle(
-                        color: AppColors.primary,
+                      style: TextStyle(
+                        color: context.primaryBadgeFg,
                         fontSize: 11,
                         fontWeight: FontWeight.bold,
                       ),
@@ -897,33 +975,52 @@ class _UnggahResepScreenState extends State<UnggahResepScreen> {
                 ],
               ),
               const SizedBox(height: 14),
-              ..._ingredients.map((ing) {
+              ..._ingredients.asMap().entries.map((entry) {
+                final idx = entry.key;
+                final ing = entry.value;
                 return Container(
                   margin: const EdgeInsets.only(bottom: 8),
                   padding:
                       const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                   decoration: BoxDecoration(
-                    color: AppColors.surfaceContainerLow,
+                    color: colors.surfaceContainerLow,
                     borderRadius: BorderRadius.circular(16),
                   ),
                   child: Row(
                     children: [
-                      const Icon(Icons.drag_indicator,
-                          color: AppColors.outline, size: 18),
-                      const SizedBox(width: 8),
+                      Container(
+                        width: 22,
+                        height: 22,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: context.primaryBadgeBg,
+                          shape: BoxShape.circle,
+                        ),
+                        child: Text(
+                          '${idx + 1}',
+                          style: TextStyle(
+                            color: context.primaryBadgeFg,
+                            fontSize: 11,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
                               ing.name,
-                              style: const TextStyle(
-                                  fontWeight: FontWeight.w600, fontSize: 13),
+                              style: TextStyle(
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 13,
+                                  color: colors.onSurface),
                             ),
                             Text(
                               ing.amount,
-                              style: const TextStyle(
-                                  color: AppColors.primary, fontSize: 11),
+                              style: TextStyle(
+                                  color: context.primaryBadgeFg, fontSize: 11),
                             ),
                           ],
                         ),
@@ -931,14 +1028,16 @@ class _UnggahResepScreenState extends State<UnggahResepScreen> {
                       IconButton(
                         onPressed: () => _addIngredientDialog(ing),
                         tooltip: 'Edit bahan',
-                        icon: const Icon(Icons.edit_outlined, size: 18),
+                        icon: Icon(Icons.edit_outlined,
+                            size: 18, color: colors.onSurfaceVariant),
                       ),
                       IconButton(
+                        tooltip: 'Hapus bahan',
                         onPressed: () {
                           setState(() => _ingredients.remove(ing));
                         },
-                        icon: const Icon(Icons.close,
-                            color: AppColors.outline, size: 18),
+                        icon: Icon(Icons.close,
+                            color: colors.outline, size: 18),
                       ),
                     ],
                   ),
@@ -947,16 +1046,15 @@ class _UnggahResepScreenState extends State<UnggahResepScreen> {
               const SizedBox(height: 8),
               OutlinedButton.icon(
                 onPressed: () => _addIngredientDialog(),
-                icon: const Icon(Icons.add_circle,
-                    color: AppColors.primary, size: 18),
-                label: const Text(
+                icon: Icon(Icons.add_circle, color: colors.primary, size: 18),
+                label: Text(
                   'Tambah Bahan Masakan',
                   style: TextStyle(
-                      color: AppColors.primary, fontWeight: FontWeight.bold),
+                      color: colors.primary, fontWeight: FontWeight.bold),
                 ),
                 style: OutlinedButton.styleFrom(
                   minimumSize: const Size(double.infinity, 46),
-                  side: const BorderSide(color: AppColors.primaryFixed),
+                  side: BorderSide(color: context.primaryBadgeBg),
                   shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(16)),
                 ),
@@ -970,7 +1068,7 @@ class _UnggahResepScreenState extends State<UnggahResepScreen> {
         Container(
           padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(
-            color: AppColors.surfaceContainerLowest,
+            color: colors.surfaceContainerLowest,
             borderRadius: BorderRadius.circular(28),
             boxShadow: [
               BoxShadow(
@@ -985,8 +1083,8 @@ class _UnggahResepScreenState extends State<UnggahResepScreen> {
                 children: [
                   Row(
                     children: [
-                      const Icon(Icons.format_list_numbered,
-                          color: AppColors.primary, size: 20),
+                      Icon(Icons.format_list_numbered,
+                          color: colors.primary, size: 20),
                       const SizedBox(width: 8),
                       Text('Langkah Memasak',
                           style: Theme.of(context).textTheme.headlineSmall),
@@ -994,8 +1092,7 @@ class _UnggahResepScreenState extends State<UnggahResepScreen> {
                   ),
                   Text(
                     '${_steps.length} Tahapan',
-                    style: const TextStyle(
-                        color: AppColors.secondary, fontSize: 12),
+                    style: TextStyle(color: colors.secondary, fontSize: 12),
                   ),
                 ],
               ),
@@ -1030,7 +1127,7 @@ class _UnggahResepScreenState extends State<UnggahResepScreen> {
                         child: Container(
                           padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(
-                            color: AppColors.surfaceContainerLow,
+                            color: colors.surfaceContainerLow,
                             borderRadius: BorderRadius.circular(16),
                           ),
                           child: Column(
@@ -1040,28 +1137,31 @@ class _UnggahResepScreenState extends State<UnggahResepScreen> {
                                 children: [
                                   Expanded(
                                       child: Text(step.title,
-                                          style: const TextStyle(
+                                          style: TextStyle(
                                               fontWeight: FontWeight.bold,
-                                              fontSize: 13))),
+                                              fontSize: 13,
+                                              color: colors.onSurface))),
                                   IconButton(
                                     onPressed: () => _addStepDialog(step),
                                     tooltip: 'Edit langkah',
-                                    icon: const Icon(Icons.edit_outlined,
-                                        size: 18),
+                                    icon: Icon(Icons.edit_outlined,
+                                        size: 18,
+                                        color: colors.onSurfaceVariant),
                                   ),
                                   IconButton(
                                     onPressed: () =>
                                         setState(() => _steps.remove(step)),
                                     tooltip: 'Hapus langkah',
-                                    icon: const Icon(Icons.close, size: 18),
+                                    icon: Icon(Icons.close,
+                                        size: 18, color: colors.outline),
                                   ),
                                 ],
                               ),
                               const SizedBox(height: 4),
                               Text(
                                 step.description,
-                                style: const TextStyle(
-                                    color: AppColors.onSurfaceVariant,
+                                style: TextStyle(
+                                    color: colors.onSurfaceVariant,
                                     fontSize: 12),
                               ),
                             ],
@@ -1075,18 +1175,17 @@ class _UnggahResepScreenState extends State<UnggahResepScreen> {
               const SizedBox(height: 8),
               OutlinedButton.icon(
                 onPressed: () => _addStepDialog(),
-                icon: const Icon(Icons.add_task,
-                    color: AppColors.onSurfaceVariant, size: 18),
-                label: const Text(
+                icon: Icon(Icons.add_task,
+                    color: colors.onSurfaceVariant, size: 18),
+                label: Text(
                   'Tambah Langkah Baru',
                   style: TextStyle(
-                      color: AppColors.onSurfaceVariant,
+                      color: colors.onSurfaceVariant,
                       fontWeight: FontWeight.bold),
                 ),
                 style: OutlinedButton.styleFrom(
                   minimumSize: const Size(double.infinity, 46),
-                  side: const BorderSide(
-                      color: AppColors.surfaceContainerHighest),
+                  side: BorderSide(color: colors.surfaceContainerHighest),
                   shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(16)),
                 ),
@@ -1134,7 +1233,8 @@ class _UnggahResepScreenState extends State<UnggahResepScreen> {
           OutlinedButton.icon(
             onPressed: _isPublishing ? null : _saveDraft,
             icon: const Icon(Icons.save_outlined),
-            label: const Text('Simpan draf (1 per akun; foto perlu dipilih lagi)'),
+            label:
+                const Text('Simpan draf (1 per akun; foto perlu dipilih lagi)'),
           ),
         ],
         const SizedBox(height: 20),
@@ -1143,13 +1243,14 @@ class _UnggahResepScreenState extends State<UnggahResepScreen> {
     return AbsorbPointer(absorbing: _isPublishing, child: form);
   }
 
-  Widget _buildMetricInput(
-      String label, IconData icon, Color color, TextEditingController ctrl) {
+  Widget _buildMetricInput(BuildContext context, String label, IconData icon,
+      Color color, TextEditingController ctrl) {
+    final colors = context.colors;
     return Expanded(
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
         decoration: BoxDecoration(
-          color: AppColors.surfaceContainerLow,
+          color: colors.surfaceContainerLow,
           borderRadius: BorderRadius.circular(16),
         ),
         child: Column(
@@ -1157,12 +1258,14 @@ class _UnggahResepScreenState extends State<UnggahResepScreen> {
             Icon(icon, color: color, size: 20),
             const SizedBox(height: 4),
             Text(label,
-                style:
-                    const TextStyle(color: AppColors.secondary, fontSize: 11)),
+                style: TextStyle(color: colors.secondary, fontSize: 11)),
             TextField(
               controller: ctrl,
               textAlign: TextAlign.center,
-              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+              style: TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 13,
+                  color: colors.onSurface),
               decoration: const InputDecoration(
                 isDense: true,
                 border: InputBorder.none,

@@ -26,6 +26,23 @@
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>NSCameraUsageDescription</key>
+	<string>Resep Oma memerlukan akses kamera untuk mengambil foto resep dan foto profil.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Resep Oma memerlukan akses galeri untuk memilih foto resep dan foto profil.</string>
+	<key>GIDClientID</key>
+	<string>581136907560-oclvfoseiaqqls7o0nv5kk881md8lhev.apps.googleusercontent.com</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>com.googleusercontent.apps.581136907560-oclvfoseiaqqls7o0nv5kk881md8lhev</string>
+			</array>
+		</dict>
+	</array>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

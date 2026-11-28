@@ -28,7 +28,7 @@ void main() {
 
     // Beranda harus sudah menampilkan data resep (mode demo/offline).
     expect(find.byType(MainNavigationScreen), findsOneWidget);
-    expect(find.textContaining('Welcome'), findsOneWidget);
+    expect(find.textContaining('Halo,'), findsOneWidget);
   });
 
   testWidgets('Kartu rekomendasi dan filter bisa digeser dengan mouse',
@@ -51,10 +51,10 @@ void main() {
         kind: PointerDeviceKind.mouse);
     expect(position.pixels, 0);
 
-    await tester.scrollUntilVisible(find.text('Categories'), 250,
+    await tester.scrollUntilVisible(find.text('Kategori'), 250,
         scrollable: find.descendant(of: find.byType(BerandaScreen),
             matching: find.byType(Scrollable)).first);
-    await tester.drag(find.text('Categories'), const Offset(0, -120));
+    await tester.drag(find.text('Kategori'), const Offset(0, -120));
     await tester.pumpAndSettle();
     final categories = find.descendant(
       of: find.byType(BerandaScreen),

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:url_launcher/url_launcher.dart';
 
 /// Hasil dari alur login Google di desktop.
@@ -265,7 +266,12 @@ class DesktopGoogleAuth {
 </html>
 ''';
 
+  @visibleForTesting
+  static String buildResultPage({required bool ok, required String message}) =>
+      _resultPage(ok: ok, message: message);
+
   static String _resultPage({required bool ok, required String message}) {
+    final safeMessage = const HtmlEscape().convert(message);
     return '''
 <!doctype html>
 <html lang="id">
@@ -285,7 +291,7 @@ class DesktopGoogleAuth {
 <body>
   <div class="card">
     <h1>${ok ? 'Login berhasil' : 'Login Google gagal'}</h1>
-    <p>$message</p>
+    <p>$safeMessage</p>
     <p style="margin-top:14px">Anda dapat menutup jendela ini.</p>
   </div>
 </body>

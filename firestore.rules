@@ -147,8 +147,10 @@ service cloud.firestore {
           activeUser() && resource.data.authorId == request.auth.uid
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
             'title', 'description', 'category', 'filterKey', 'cookTime', 'servings',
-            'difficulty', 'image', 'images', 'ingredients', 'steps', 'updatedAt'
+            'difficulty', 'image', 'images', 'ingredients', 'steps', 'updatedAt',
+            'verified'
           ])
+          && request.resource.data.get('verified', false) == false
         ) || counterChange(recipeId, 'likes', 1) || counterChange(recipeId, 'likes', -1)
           || counterChange(recipeId, 'recooks', 1)
           || (activeUser() && resource.data.authorId == request.auth.uid

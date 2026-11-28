@@ -2,7 +2,6 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
-import '../theme/app_theme.dart';
 
 /// Gambar universal aplikasi.
 ///
@@ -57,32 +56,34 @@ class _AppCachedImageState extends State<AppCachedImage> {
     }
   }
 
-  Widget _placeholder() {
+  Widget _placeholder(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     return Container(
       width: widget.width,
       height: widget.height,
-      color: AppColors.surfaceContainerHigh,
+      color: colors.surfaceContainerHigh,
       alignment: Alignment.center,
-      child: const Icon(
+      child: Icon(
         Icons.restaurant,
-        color: AppColors.primary,
+        color: colors.primary,
         size: 28,
       ),
     );
   }
 
-  Widget _loadingPlaceholder() {
+  Widget _loadingPlaceholder(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     return Container(
       width: widget.width,
       height: widget.height,
-      color: AppColors.surfaceContainerHigh.withValues(alpha: 0.5),
+      color: colors.surfaceContainerHigh.withValues(alpha: 0.5),
       alignment: Alignment.center,
-      child: const SizedBox(
+      child: SizedBox(
         width: 20,
         height: 20,
         child: CircularProgressIndicator(
           strokeWidth: 2,
-          color: AppColors.primary,
+          color: colors.primary,
         ),
       ),
     );
@@ -94,17 +95,17 @@ class _AppCachedImageState extends State<AppCachedImage> {
     final Widget imageWidget;
 
     if (imageUrl.isEmpty) {
-      imageWidget = _placeholder();
+      imageWidget = _placeholder(context);
     } else if (AppCachedImage.isNetworkSource(imageUrl)) {
       imageWidget = Image.network(
         imageUrl,
         width: width,
         height: height,
         fit: fit,
-        errorBuilder: (context, error, stackTrace) => _placeholder(),
+        errorBuilder: (context, error, stackTrace) => _placeholder(context),
         loadingBuilder: (context, child, loadingProgress) {
           if (loadingProgress == null) return child;
-          return _loadingPlaceholder();
+          return _loadingPlaceholder(context);
         },
       );
     } else if (_localBytes case final future?) {
@@ -112,20 +113,20 @@ class _AppCachedImageState extends State<AppCachedImage> {
         key: ValueKey(imageUrl),
         future: future,
         builder: (context, snapshot) {
-          if (snapshot.hasError) return _placeholder();
+          if (snapshot.hasError) return _placeholder(context);
           final bytes = snapshot.data;
-          if (bytes == null) return _loadingPlaceholder();
+          if (bytes == null) return _loadingPlaceholder(context);
           return Image.memory(
             bytes,
             width: width,
             height: height,
             fit: fit,
-            errorBuilder: (context, error, stackTrace) => _placeholder(),
+            errorBuilder: (context, error, stackTrace) => _placeholder(context),
           );
         },
       );
     } else {
-      imageWidget = _placeholder();
+      imageWidget = _placeholder(context);
     }
 
     if (isCircle) {

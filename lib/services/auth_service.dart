@@ -6,9 +6,9 @@ import 'package:flutter/foundation.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
+import '../firebase_options.dart';
 import '../models/user_model.dart';
 import 'firebase_service.dart';
-import 'google_auth_desktop.dart';
 
 /// Hasil setiap operasi autentikasi.
 class AuthResult {
@@ -232,8 +232,25 @@ class AuthService {
 
   // ───────────────────────── GOOGLE ─────────────────────────
 
+  /// Login Google didukung di Web, Android, iOS, dan macOS.
+  /// Di desktop Windows/Linux dinonaktifkan untuk rilis minimum karena OAuth
+  /// client Web tidak mendukung redirect port dinamis loopback.
+  static bool get isGoogleSignInSupported {
+    if (kIsWeb) return true;
+    return defaultTargetPlatform == TargetPlatform.android ||
+        defaultTargetPlatform == TargetPlatform.iOS ||
+        defaultTargetPlatform == TargetPlatform.macOS;
+  }
+
   static Future<AuthResult> signInWithGoogle() async {
     if (!isReady) return _notConfigured;
+    if (!isGoogleSignInSupported) {
+      return const AuthResult(
+        ok: false,
+        message:
+            'Login Google belum didukung di desktop Windows/Linux. Silakan masuk dengan email dan kata sandi.',
+      );
+    }
     try {
       if (kIsWeb) {
         final cred = await _auth.signInWithPopup(GoogleAuthProvider());
@@ -243,28 +260,16 @@ class AuthService {
         }
         return await _completeSignIn(cred.user!, provider: 'google');
       }
-      String? idToken;
 
-      if (Platform.isWindows || Platform.isLinux) {
-        // Paket `google_sign_in` tidak menyediakan implementasi untuk
-        // Windows/Linux, jadi alur OAuth loopback lokal dipakai di sini.
-        final desktop = await DesktopGoogleAuth.signIn();
-        if (!desktop.ok) {
-          return AuthResult(
-            ok: false,
-            message:
-                desktop.errorDescription ?? 'Login Google gagal. Coba lagi.',
-          );
-        }
-        idToken = desktop.idToken;
-      } else {
-        final google = GoogleSignIn.instance;
-        await google.initialize();
-        _googleInitialized = true;
+      final google = GoogleSignIn.instance;
+      final isApple = Platform.isIOS || Platform.isMacOS;
+      await google.initialize(
+        clientId: isApple ? DefaultFirebaseOptions.ios.iosClientId : null,
+      );
+      _googleInitialized = true;
 
-        final account = await google.authenticate();
-        idToken = account.authentication.idToken;
-      }
+      final account = await google.authenticate();
+      final idToken = account.authentication.idToken;
 
       if (idToken == null || idToken.isEmpty) {
         return const AuthResult(
