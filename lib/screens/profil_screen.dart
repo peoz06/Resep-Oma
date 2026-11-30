@@ -913,11 +913,11 @@ class _ProfilScreenState extends State<ProfilScreen> {
         style: TextStyle(
           fontSize: 14,
           fontWeight: FontWeight.w600,
-          color: color ?? AppColors.onSurface,
+          color: color ?? colors.onSurface,
         ),
       ),
-      trailing: const Icon(Icons.chevron_right,
-          size: 20, color: AppColors.onSurfaceVariant),
+      trailing: Icon(Icons.chevron_right,
+          size: 20, color: colors.onSurfaceVariant),
     );
   }
 }
