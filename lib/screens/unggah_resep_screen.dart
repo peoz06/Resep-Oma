@@ -253,8 +253,8 @@ class _UnggahResepScreenState extends State<UnggahResepScreen> {
           ?.call('Maksimal ${RecipeService.maxRecipeRows} bahan per resep.');
       return;
     }
-    final nameCtrl = TextEditingController(text: ingredient?.name);
-    final amountCtrl = TextEditingController(text: ingredient?.amount);
+    var name = ingredient?.name ?? '';
+    var amount = ingredient?.amount ?? '';
 
     await showDialog<void>(
       context: context,
@@ -265,15 +265,17 @@ class _UnggahResepScreenState extends State<UnggahResepScreen> {
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            TextField(
-              controller: nameCtrl,
+            TextFormField(
+              initialValue: ingredient?.name,
+              onChanged: (value) => name = value,
               textInputAction: TextInputAction.next,
               decoration: const InputDecoration(
                   labelText: 'Nama Bahan (mis. Rumput Laut)'),
             ),
             const SizedBox(height: 10),
-            TextField(
-              controller: amountCtrl,
+            TextFormField(
+              initialValue: ingredient?.amount,
+              onChanged: (value) => amount = value,
               textInputAction: TextInputAction.done,
               decoration:
                   const InputDecoration(labelText: 'Takaran (mis. 2 lembar)'),
@@ -287,7 +289,7 @@ class _UnggahResepScreenState extends State<UnggahResepScreen> {
           ),
           ElevatedButton(
             onPressed: () {
-              if (nameCtrl.text.trim().isEmpty) {
+              if (name.trim().isEmpty) {
                 widget.onShowToast?.call('Mohon isi nama bahan terlebih dahulu.');
                 return;
               }
@@ -295,10 +297,8 @@ class _UnggahResepScreenState extends State<UnggahResepScreen> {
                 final updated = Ingredient(
                   id: ingredient?.id ??
                       DateTime.now().millisecondsSinceEpoch.toString(),
-                  name: nameCtrl.text.trim(),
-                  amount: amountCtrl.text.trim().isEmpty
-                      ? 'Secukupnya'
-                      : amountCtrl.text.trim(),
+                  name: name.trim(),
+                  amount: amount.trim().isEmpty ? 'Secukupnya' : amount.trim(),
                 );
                 if (ingredient == null) {
                   _ingredients.add(updated);
@@ -322,8 +322,8 @@ class _UnggahResepScreenState extends State<UnggahResepScreen> {
           ?.call('Maksimal ${RecipeService.maxRecipeRows} langkah per resep.');
       return;
     }
-    final titleCtrl = TextEditingController(text: step?.title);
-    final descCtrl = TextEditingController(text: step?.description);
+    var title = step?.title ?? '';
+    var description = step?.description ?? '';
 
     await showDialog<void>(
       context: context,
@@ -334,15 +334,17 @@ class _UnggahResepScreenState extends State<UnggahResepScreen> {
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            TextField(
-              controller: titleCtrl,
+            TextFormField(
+              initialValue: step?.title,
+              onChanged: (value) => title = value,
               textInputAction: TextInputAction.next,
               decoration: const InputDecoration(
                   labelText: 'Judul Langkah (mis. Penyajian)'),
             ),
             const SizedBox(height: 10),
-            TextField(
-              controller: descCtrl,
+            TextFormField(
+              initialValue: step?.description,
+              onChanged: (value) => description = value,
               maxLines: 3,
               decoration:
                   const InputDecoration(labelText: 'Instruksi Langkah'),
@@ -356,8 +358,7 @@ class _UnggahResepScreenState extends State<UnggahResepScreen> {
           ),
           ElevatedButton(
             onPressed: () {
-              if (descCtrl.text.trim().isEmpty &&
-                  titleCtrl.text.trim().isEmpty) {
+              if (description.trim().isEmpty && title.trim().isEmpty) {
                 widget.onShowToast
                     ?.call('Mohon isi judul atau instruksi langkah.');
                 return;
@@ -366,12 +367,12 @@ class _UnggahResepScreenState extends State<UnggahResepScreen> {
                 final updated = CookingStep(
                   id: step?.id ??
                       DateTime.now().millisecondsSinceEpoch.toString(),
-                  title: titleCtrl.text.trim().isEmpty
+                  title: title.trim().isEmpty
                       ? 'Tahap Memasak ${_steps.length + 1}'
-                      : titleCtrl.text.trim(),
-                  description: descCtrl.text.trim().isEmpty
+                      : title.trim(),
+                  description: description.trim().isEmpty
                       ? 'Lanjutkan proses memasak.'
-                      : descCtrl.text.trim(),
+                      : description.trim(),
                 );
                 if (step == null) {
                   _steps.add(updated);

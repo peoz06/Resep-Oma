@@ -171,6 +171,18 @@ test('Favorit hanya milik sendiri: get baru, query, create/update/delete', async
   await assertFails(deleteDoc(at(signedIn('other'), 'favorites/owner__new')));
   await assertSucceeds(deleteDoc(ref));
 });
+test('Query batch favorit dan suka menerima ID yang belum disimpan, hanya untuk pemilik', async () => {
+  await env.withSecurityRulesDisabled(async (context) => {
+    await setDoc(at(context.firestore(), 'likes/owner__recipe1'), { uid: 'owner', recipeId: 'recipe1' });
+  });
+  for (const name of ['favorites', 'likes']) {
+    const read = (uid) => getDocs(query(collection(signedIn(uid), name),
+      where('uid', '==', 'owner'), where('recipeId', 'in', ['recipe1', 'belum-disimpan'])));
+    const result = await assertSucceeds(read('owner'));
+    assert.deepEqual(result.docs.map((item) => item.id), ['owner__recipe1']);
+    await assertFails(read('other'));
+  }
+});
 test('Laporan: user membuat, hanya admin membaca/mengubah/menghapus', async () => {
   const path = 'reports/owner__recipe1';
   await assertSucceeds(setDoc(at(signedIn('owner'), path), report));

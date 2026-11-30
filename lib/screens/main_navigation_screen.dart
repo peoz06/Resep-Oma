@@ -229,6 +229,10 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
   Object _unwrapError(Object e) => switch (e) {
         ParallelWaitError(errors: (AsyncError? first, AsyncError? second)) =>
           first?.error ?? second?.error ?? e,
+        ParallelWaitError(
+          errors: (AsyncError? first, AsyncError? second, AsyncError? third),
+        ) =>
+          first?.error ?? second?.error ?? third?.error ?? e,
         _ => e,
       };
 
@@ -267,7 +271,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
         _recipes.addAll(incoming.map(_withRecipeActivity));
       });
     } catch (e) {
-      if (isCurrent()) _showToast(RecipeService.errorMessage(e));
+      if (isCurrent()) _showToast(RecipeService.errorMessage(_unwrapError(e)));
     } finally {
       if (isCurrent()) setState(() => _loadingMoreRecipes = false);
     }
@@ -316,18 +320,30 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
         final favPage = await RecipeService.fetchFavoriteDatesPage(uid, after: cursor);
         if (!isCurrent()) return;
         final favIds = favPage.dates.keys.toList();
-        final (recipes, likes) = favIds.isEmpty
-            ? (<Recipe>[], <String>{})
-            : await (
-                RecipeService.fetchRecipesById(favIds),
-                RecipeService.fetchLikedIds(uid, recipeIds: favIds),
-              ).wait;
+        // Tidak muncul di halaman pertama belum tentu berarti favorit dihapus.
+        final idsToCheck = !more && favPage.next != null
+            ? _recipes
+                .map((recipe) => recipe.id)
+                .where((id) => _favoriteDates.containsKey(id) &&
+                    !favPage.dates.containsKey(id))
+                .toList()
+            : const <String>[];
+        final (recipes, likes, checkedDates) = await (
+          RecipeService.fetchRecipesById(favIds),
+          RecipeService.fetchLikedIds(uid, recipeIds: favIds),
+          RecipeService.fetchFavoriteDates(uid, recipeIds: idsToCheck),
+        ).wait;
         if (!isCurrent()) return;
         setState(() {
           if (!more && favPage.next == null) {
             _favoriteDates = {...favPage.dates};
           } else {
-            _favoriteDates.addAll(favPage.dates);
+            for (final id in idsToCheck) {
+              _favoriteDates.remove(id);
+            }
+            _favoriteDates
+              ..addAll(checkedDates)
+              ..addAll(favPage.dates);
           }
           _likedIds.addAll(likes);
           _nextPersonalDoc = favPage.next;

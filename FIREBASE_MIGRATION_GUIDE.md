@@ -89,15 +89,8 @@ Di Firebase Console → **Build → Storage → Get started**:
 
 ### 2h. Google Sign-In di Windows/Linux
 
-Plugin `google_sign_in` **tidak menyediakan implementasi untuk Windows/Linux**.
-OAuth client bertipe **Web application** juga mewajibkan redirect URI cocok persis
-sehingga loopback dengan port acak (`http://127.0.0.1:<port>/callback`) dapat ditolak
-dengan `redirect_uri_mismatch`.
-
-Untuk rilis minimum, **login Google di Windows/Linux dinonaktifkan** (`AuthService.isGoogleSignInSupported == false`);
-pengguna desktop masuk menggunakan **Email & Kata Sandi**. Jika dukungan Google desktop
-diperlukan di masa depan, gunakan OAuth client bertipe **Desktop app** dengan alur
-Authorization Code + PKCE sesuai dokumentasi resmi Google.
+Login Google tidak tersedia di Windows/Linux. Di Windows, gunakan email dan
+kata sandi. Firebase di Linux belum didukung.
 
 ## 3. Install FlutterFire CLI & jalankan configure
 
@@ -220,9 +213,7 @@ Jangan commit `supabase.local.json`. Lihat bagian **Cara menjalankan** di
 | `MissingPluginException` | Plugin Firebase belum terinstal di platform | `flutter pub get` + rebuild ulang (Android: `cd android && ./gradlew clean`) |
 | `No Firebase App` | `firebase_options.dart` belum ada / `flutterfire configure` belum dijalankan | Jalankan langkah 3 |
 | Google Sign-In gagal (`clientConfigurationError`) | SHA-1 belum ditambahkan di Firebase Console | Tambahkan SHA-1 debug (langkah 2c) |
-| Tombol Google di Windows/Linux tidak membuka browser | `url_launcher` tidak dapat membuka URL | `flutter pub get` lalu build ulang; cek juga tidak ada pemblokir browser |
-| Browser terbuka, tapi muncul error `redirect_uri ... does not match` | `http://127.0.0.1` belum terdaftar di OAuth client | Tambahkan **Authorized redirect URI** `http://127.0.0.1` di Google Cloud Console (langkah 2h) |
-| Setelah menyetujui di browser, aplikasi tetap loading lalu timeout (3 menit) | Browser tidak mengembalikan token (tab ditutup sebelum selesai) | Biarkan halaman konfirmasi terbuka sampai kembali ke aplikasi; atau klik tombol Google lagi |
+| Tombol Google tidak tersedia di Windows | Login Google belum didukung di Windows | Gunakan email dan kata sandi (langkah 2h) |
 | `permission-denied` Firestore | Security Rules belum diatur | Terapkan rules langkah 4 |
 | Aplikasi tetap mode offline meski `flutterfire configure` selesai | `google-services.json` tidak di lokasi yang benar | Simpan di `android/app/google-services.json`, lalu restart |
 
