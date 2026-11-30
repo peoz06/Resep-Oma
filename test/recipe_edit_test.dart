@@ -8,6 +8,18 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  // Header halaman menambah tinggi konten sehingga bagian Detail Resep turun
+  // keluar dari jendela bangun ListView. Gulir bertahap sampai penanda
+  // terakhir bagian itu ("Tingkat") terpasang; field di atasnya ikut terbangun.
+  Future<void> scrollToDetailEnd(WidgetTester tester) async {
+    for (var i = 0;
+        i < 20 && find.text('Tingkat').evaluate().isEmpty;
+        i++) {
+      await tester.drag(find.byType(Scrollable).first, const Offset(0, -200));
+      await tester.pumpAndSettle();
+    }
+  }
+
   testWidgets('Pratinjau lokal memakai ulang pembacaan untuk path yang sama', (tester) async {
     Widget photo(String path, double width) => MaterialApp(home: AppCachedImage(
       imageUrl: path, width: width, allowLocal: true,
@@ -73,16 +85,7 @@ void main() {
       )),
     ));
 
-    // Header halaman menambah tinggi konten sehingga bagian Detail Resep
-    // turun keluar dari jendela bangun ListView. Gulir ke bawah bertahap
-    // sampai penanda terakhir bagian itu ("Tingkat") terpasang; pada saat
-    // itu seluruh field di atasnya ikut terbangun.
-    for (var i = 0;
-        i < 20 && find.text('Tingkat').evaluate().isEmpty;
-        i++) {
-      await tester.drag(find.byType(Scrollable).first, const Offset(0, -200));
-      await tester.pumpAndSettle();
-    }
+    await scrollToDetailEnd(tester);
 
     final values = tester
         .widgetList<TextField>(find.byType(TextField))
@@ -136,12 +139,7 @@ void main() {
         onPublishRecipe: () {},
       )),
     ));
-    for (var i = 0;
-        i < 20 && find.text('Tingkat').evaluate().isEmpty;
-        i++) {
-      await tester.drag(find.byType(Scrollable).first, const Offset(0, -200));
-      await tester.pumpAndSettle();
-    }
+    await scrollToDetailEnd(tester);
     expect(
         tester.widgetList<TextField>(find.byType(TextField))
             .map((field) => field.controller?.text),
@@ -163,12 +161,7 @@ void main() {
       onPublishRecipe: () {},
       onShowToast: (text) => message = text,
     ))));
-    for (var i = 0;
-        i < 20 && find.text('Tingkat').evaluate().isEmpty;
-        i++) {
-      await tester.drag(find.byType(Scrollable).first, const Offset(0, -200));
-      await tester.pumpAndSettle();
-    }
+    await scrollToDetailEnd(tester);
     expect(tester.widgetList<TextField>(find.byType(TextField))
         .map((field) => field.controller?.text), everyElement(isEmpty));
     await tester.scrollUntilVisible(find.text('Terbitkan Resep Sekarang'), 250,

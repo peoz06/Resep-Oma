@@ -523,7 +523,7 @@ class _UnggahResepScreenState extends State<UnggahResepScreen> {
       children: [
         // Header halaman: judul + notifikasi + avatar
         PageHeader(
-          title: 'Unggah Resep',
+          title: widget.recipe == null ? 'Unggah Resep' : 'Edit Resep',
           userId: widget.userId,
           avatarUrl: widget.userAvatar,
           onAvatarTap: widget.onOpenProfile,
@@ -531,62 +531,41 @@ class _UnggahResepScreenState extends State<UnggahResepScreen> {
         const SizedBox(height: 16),
 
         // Intro Banner
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(
+                color: context.primaryBadgeBg,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: context.primaryBadgeBg,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(Icons.local_fire_department,
-                            color: context.primaryBadgeFg, size: 14),
-                        const SizedBox(width: 4),
-                        Text(
-                          'KREASI DAPUR',
-                          style: TextStyle(
-                            color: context.primaryBadgeFg,
-                            fontWeight: FontWeight.bold,
-                            fontSize: 10,
-                            letterSpacing: 0.5,
-                          ),
-                        ),
-                      ],
+                  Icon(Icons.local_fire_department,
+                      color: context.primaryBadgeFg, size: 14),
+                  const SizedBox(width: 4),
+                  Text(
+                    'KREASI DAPUR',
+                    style: TextStyle(
+                      color: context.primaryBadgeFg,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 10,
+                      letterSpacing: 0.5,
                     ),
                   ),
-                  const SizedBox(height: 6),
-                  Text(widget.recipe == null ? 'Unggah Resep' : 'Edit Resep',
-                      style: Theme.of(context).textTheme.headlineLarge),
                 ],
               ),
             ),
-            Container(
-              width: 44,
-              height: 44,
-              decoration: BoxDecoration(
-                color: colors.surfaceContainerHigh,
-                shape: BoxShape.circle,
-              ),
-              child: Icon(Icons.restaurant,
-                  color: colors.onSurfaceVariant, size: 22),
+            const SizedBox(height: 6),
+            Text(
+              widget.recipe == null
+                  ? 'Bagikan kelezatan dan rahasia racikan bumbu spesialmu ke komunitas kuliner.'
+                  : 'Perbarui resep Anda, lalu simpan perubahan.',
+              style: TextStyle(color: colors.onSurfaceVariant, fontSize: 13),
             ),
           ],
-        ),
-        const SizedBox(height: 6),
-        Text(
-          widget.recipe == null
-              ? 'Bagikan kelezatan dan rahasia racikan bumbu spesialmu ke komunitas kuliner.'
-              : 'Perbarui resep Anda, lalu simpan perubahan.',
-          style: TextStyle(color: colors.onSurfaceVariant, fontSize: 13),
         ),
         if (widget.recipe?.verified == true) ...[
           const SizedBox(height: 10),

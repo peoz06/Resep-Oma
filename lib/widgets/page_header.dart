@@ -14,18 +14,12 @@ class PageHeader extends StatefulWidget {
   final String? avatarUrl;
   final VoidCallback? onAvatarTap;
 
-  /// Saat false, header tidak berlangganan notifikasi belum-dibaca.
-  /// Dipakai di Beranda agar lonceng sapaan di bawahnya tetap satu-satunya
-  /// sumber penanda (mencegah query notifikasi ganda).
-  final bool showUnreadIndicator;
-
   const PageHeader({
     super.key,
     required this.title,
     this.userId,
     this.avatarUrl,
     this.onAvatarTap,
-    this.showUnreadIndicator = true,
   });
 
   @override
@@ -44,15 +38,14 @@ class _PageHeaderState extends State<PageHeader> {
   @override
   void didUpdateWidget(covariant PageHeader oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.userId != widget.userId ||
-        oldWidget.showUnreadIndicator != widget.showUnreadIndicator) {
+    if (oldWidget.userId != widget.userId) {
       _syncUnreadStream();
     }
   }
 
   void _syncUnreadStream() {
     _unreadNotifications =
-        widget.showUnreadIndicator && widget.userId != null && RecipeService.isReady
+        widget.userId != null && RecipeService.isReady
             ? RecipeService.watchNotifications(widget.userId!, unreadOnly: true)
             : null;
   }
@@ -105,9 +98,7 @@ class _PageHeaderState extends State<PageHeader> {
                   NotificationsSheet.show(context, uid: widget.userId),
               icon: const Icon(Icons.notifications_outlined, size: 24),
             ),
-            if (widget.showUnreadIndicator &&
-                widget.userId != null &&
-                RecipeService.isReady)
+            if (widget.userId != null && RecipeService.isReady)
               StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
                 stream: _unreadNotifications,
                 builder: (context, snap) =>

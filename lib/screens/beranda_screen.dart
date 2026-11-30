@@ -1,11 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 import '../models/recipe_model.dart';
-import '../services/recipe_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/ai_fridge_sheet.dart';
 import '../widgets/app_cached_image.dart';
-import '../widgets/notifications_sheet.dart';
 import '../widgets/page_header.dart';
 
 class BerandaScreen extends StatefulWidget {
@@ -36,26 +33,6 @@ class BerandaScreen extends StatefulWidget {
 
 class _BerandaScreenState extends State<BerandaScreen> {
   String _selectedCategory = 'Populer';
-  Stream<QuerySnapshot<Map<String, dynamic>>>? _unreadNotifications;
-
-  @override
-  void initState() {
-    super.initState();
-    if (widget.userId != null && RecipeService.isReady) {
-      _unreadNotifications =
-          RecipeService.watchNotifications(widget.userId!, unreadOnly: true);
-    }
-  }
-
-  @override
-  void didUpdateWidget(covariant BerandaScreen oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.userId != oldWidget.userId) {
-      _unreadNotifications = widget.userId != null && RecipeService.isReady
-          ? RecipeService.watchNotifications(widget.userId!, unreadOnly: true)
-          : null;
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -89,11 +66,10 @@ class _BerandaScreenState extends State<BerandaScreen> {
           userId: widget.userId,
           avatarUrl: widget.userAvatar,
           onAvatarTap: widget.onOpenProfile,
-          showUnreadIndicator: false,
         ),
         const SizedBox(height: 12),
 
-        // Top Greeting & Icons Bar
+        // Sapaan + tombol cari (judul, lonceng, dan avatar ada di PageHeader)
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
@@ -113,54 +89,23 @@ class _BerandaScreenState extends State<BerandaScreen> {
                     'Halo, ${widget.userName}!',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.headlineLarge,
+                    style: TextStyle(
+                      color: colors.onSurface,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ],
               ),
             ),
-            Row(
-              children: [
-                IconButton(
-                  tooltip: 'Cari resep',
-                  onPressed: widget.onNavigateToExplore,
-                  icon: const Icon(Icons.search, size: 22),
-                  style: IconButton.styleFrom(
-                    backgroundColor: colors.surfaceContainer,
-                    foregroundColor: colors.onSurface,
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Stack(
-                  children: [
-                    IconButton(
-                      tooltip: 'Notifikasi',
-                      onPressed: () =>
-                          NotificationsSheet.show(context, uid: widget.userId),
-                      icon: const Icon(Icons.notifications_outlined, size: 22),
-                      style: IconButton.styleFrom(
-                        backgroundColor: colors.surfaceContainer,
-                        foregroundColor: colors.onSurface,
-                      ),
-                    ),
-                    if (widget.userId != null && RecipeService.isReady)
-                      StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-                        stream: _unreadNotifications,
-                        builder: (context, snap) =>
-                            snap.data?.docs.isNotEmpty == true
-                                ? Positioned(
-                                    top: 10,
-                                    right: 10,
-                                    child: Container(
-                                        width: 8,
-                                        height: 8,
-                                        decoration: const BoxDecoration(
-                                            color: AppColors.primary,
-                                            shape: BoxShape.circle)))
-                                : const SizedBox.shrink(),
-                      ),
-                  ],
-                ),
-              ],
+            IconButton(
+              tooltip: 'Cari resep',
+              onPressed: widget.onNavigateToExplore,
+              icon: const Icon(Icons.search, size: 22),
+              style: IconButton.styleFrom(
+                backgroundColor: colors.surfaceContainer,
+                foregroundColor: colors.onSurface,
+              ),
             ),
           ],
         ),

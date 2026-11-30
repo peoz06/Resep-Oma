@@ -317,6 +317,7 @@ class _ProfilScreenState extends State<ProfilScreen> {
           title: 'Profil',
           userId: widget.userId,
           avatarUrl: widget.userAvatar,
+          onAvatarTap: widget.isLoggedIn ? _changeAvatar : null,
         ),
         const SizedBox(height: 16),
 

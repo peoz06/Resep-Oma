@@ -867,6 +867,23 @@ void main() {
     expect(box.color, isNot(AppColors.surfaceContainerLowest));
   });
 
+  test('Favorit dan suka difilter lewat field recipeId, bukan __name__', () async {
+    // `__name__ IN` mengevaluasi dokumen yang tidak ada; rule `resource.data.uid`
+    // gagal di sana dan Firestore menolak query dengan permission-denied.
+    final wheres = <List<Object?>?>[];
+    _host('queryGet', (args) {
+      wheres.add((args[3]! as fs.InternalQueryParameters).where);
+      return _query();
+    });
+    await RecipeService.fetchFavoriteDates('owner', recipeIds: ['r1', 'r2']);
+    await RecipeService.fetchLikedIds('owner', recipeIds: ['r1', 'r2']);
+    expect(wheres, hasLength(2));
+    for (final where in wheres) {
+      expect(where, contains(equals(['uid', '==', 'owner'])));
+      expect(where, contains(equals(['recipeId', 'in', ['r1', 'r2']])));
+    }
+  });
+
   testWidgets('Tab Favorit membaca ulang favorit dari server dan mendukung pagination', (tester) async {
     tester.view.physicalSize = const Size(500, 900);
     tester.view.devicePixelRatio = 1;

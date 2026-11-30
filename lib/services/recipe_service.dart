@@ -131,22 +131,6 @@ class RecipeService {
     }
   }
 
-  /// Baca satu dokumen terbaru dari server; jatuh ke cache bila offline atau timeout.
-  static Future<DocumentSnapshot<Map<String, dynamic>>> _readDocFresh(
-    DocumentReference<Map<String, dynamic>> ref,
-  ) async {
-    try {
-      return await ref
-          .get(const GetOptions(source: Source.server))
-          .timeout(_readTimeout);
-    } on TimeoutException {
-      return await ref.get(const GetOptions(source: Source.cache));
-    } on FirebaseException catch (e) {
-      if (e.code != 'unavailable') rethrow;
-      return await ref.get(const GetOptions(source: Source.cache));
-    }
-  }
-
   static Future<AdminPage<T>> _fetchAdminPage<T>(
     Query<Map<String, dynamic>> collection,
     T Function(DocumentSnapshot<Map<String, dynamic>>) decode,
@@ -489,6 +473,25 @@ class RecipeService {
     );
   }
 
+  /// Ambil dokumen favorit/suka milik [uid] untuk daftar [ids], per 30 id
+  /// (batas `whereIn`). Filter lewat field `recipeId`, bukan `__name__`:
+  /// `__name__ IN` ikut mengevaluasi dokumen yang tidak ada, dan rule
+  /// `resource.data.uid` gagal di sana sehingga query ditolak permission-denied.
+  static Future<List<DocumentSnapshot<Map<String, dynamic>>>> _docsByRecipeIds(
+    CollectionReference<Map<String, dynamic>> collection,
+    String uid,
+    List<String> ids,
+  ) async {
+    final docs = <DocumentSnapshot<Map<String, dynamic>>>[];
+    for (var start = 0; start < ids.length; start += 30) {
+      final snap = await _readFresh(collection
+          .where('uid', isEqualTo: uid)
+          .where('recipeId', whereIn: ids.skip(start).take(30).toList()));
+      docs.addAll(snap.docs);
+    }
+    return docs;
+  }
+
   /// Baca status favorit untuk daftar [recipeIds] tertentu (hemat kuota baca),
   /// atau halaman pertama jika [recipeIds] tidak diberikan.
   static Future<Map<String, DateTime>> fetchFavoriteDates(
@@ -501,16 +504,11 @@ class RecipeService {
     }
     final ids = recipeIds.toSet().toList();
     if (ids.isEmpty) return const {};
-    // Pakai get per dokumen agar tidak perlu composite index (uid + __name__)
-    // sekaligus memenuhi aturan `allow get` di Firestore Rules.
-    final docs = await Future.wait(
-      ids.map((recipeId) => _readDocFresh(_favorites.doc(_favId(uid, recipeId)))),
-    );
+    final docs = await _docsByRecipeIds(_favorites, uid, ids);
     return {
       for (final doc in docs)
-        if (doc.exists)
-          if (doc.data() case {'recipeId': String id})
-            id: DateTime.fromMillisecondsSinceEpoch(_createdAtOf(doc)),
+        if (doc.data() case {'recipeId': String id})
+          id: DateTime.fromMillisecondsSinceEpoch(_createdAtOf(doc)),
     };
   }
 
@@ -561,14 +559,10 @@ class RecipeService {
     }
     final ids = recipeIds.toSet().toList();
     if (ids.isEmpty) return const {};
-    // Pakai get per dokumen agar tidak perlu composite index (uid + __name__).
-    final docs = await Future.wait(
-      ids.map((recipeId) => _readDocFresh(_likes.doc(_favId(uid, recipeId)))),
-    );
+    final docs = await _docsByRecipeIds(_likes, uid, ids);
     return {
       for (final doc in docs)
-        if (doc.exists)
-          if (doc.data()?['recipeId'] case String id) id,
+        if (doc.data()?['recipeId'] case String id) id,
     };
   }
 
