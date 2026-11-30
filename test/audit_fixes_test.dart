@@ -903,6 +903,51 @@ void main() {
     expect(box.color, isNot(AppColors.surfaceContainerLowest));
   });
 
+  testWidgets('Kirim laporan dari detail resep menutup dialog tanpa error Flutter', (tester) async {
+    final login = await FirebaseAuth.instance.signInWithEmailAndPassword(
+      email: 'oma@example.com', password: 'secret123',
+    );
+    final reports = <fs.DocumentReferenceRequest>[];
+    final messages = <String>[];
+    _host('documentReferenceSet', (args) {
+      reports.add(args[1]! as fs.DocumentReferenceRequest);
+      return null;
+    });
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: Builder(
+      builder: (context) => TextButton(
+        onPressed: () => RecipeDetailSheet.show(
+          context,
+          recipe: Recipe.fromFirestore('r1', {..._recipe, 'authorId': 'koki-lain'}),
+          currentUserId: login.user!.uid,
+          onToggleFavorite: () async => true,
+          onShowToast: messages.add,
+        ),
+        child: const Text('Buka detail resep'),
+      ),
+    ))));
+    await tester.tap(find.text('Buka detail resep'));
+    await tester.pumpAndSettle();
+    final reportButton = find.text('Laporkan Resep ini');
+    final detail = find.byType(RecipeDetailSheet);
+    await tester.scrollUntilVisible(reportButton, 200, scrollable: find.descendant(
+      of: detail, matching: find.byType(Scrollable),
+    ).first);
+    await tester.tap(reportButton);
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField), '  Foto tidak sesuai  ');
+    await tester.pump();
+    await tester.tap(find.text('Kirim Laporan'));
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(detail, findsOneWidget);
+    expect(reports.single.path, 'reports/owner__r1');
+    expect(reports.single.data!['reason'], 'Foto tidak sesuai');
+    expect(messages.single, startsWith('Laporan terkirim.'));
+  });
+
   test('Favorit dan suka difilter lewat field recipeId, bukan __name__', () async {
     // `__name__ IN` mengevaluasi dokumen yang tidak ada; rule `resource.data.uid`
     // gagal di sana dan Firestore menolak query dengan permission-denied.

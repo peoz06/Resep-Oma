@@ -172,7 +172,7 @@ class _RecipeDetailSheetState extends State<RecipeDetailSheet> {
   }
 
   Future<void> _reportDialog() async {
-    final reasonCtrl = TextEditingController();
+    var reason = '';
 
     await showDialog<void>(
       context: context,
@@ -196,7 +196,7 @@ class _RecipeDetailSheetState extends State<RecipeDetailSheet> {
               ),
               const SizedBox(height: 8),
               TextField(
-                controller: reasonCtrl,
+                onChanged: (value) => reason = value,
                 maxLines: 3,
                 maxLength: RecipeService.maxReportReason,
                 decoration: const InputDecoration(
@@ -217,8 +217,8 @@ class _RecipeDetailSheetState extends State<RecipeDetailSheet> {
                   ? null
                   : () async {
                       if (_submittingReport) return;
-                      final reason = reasonCtrl.text.trim();
-                      if (reason.isEmpty) {
+                      final trimmedReason = reason.trim();
+                      if (trimmedReason.isEmpty) {
                         widget.onShowToast?.call('Mohon isi alasan laporan.');
                         return;
                       }
@@ -243,7 +243,7 @@ class _RecipeDetailSheetState extends State<RecipeDetailSheet> {
                       final res = await RecipeService.submitReport(
                         reporterId: widget.currentUserId!,
                         recipeId: widget.recipe.id,
-                        reason: reason,
+                        reason: trimmedReason,
                       );
 
                       if (!mounted) return;
@@ -277,7 +277,6 @@ class _RecipeDetailSheetState extends State<RecipeDetailSheet> {
         ),
       ),
     );
-    reasonCtrl.dispose();
   }
 
   @override
