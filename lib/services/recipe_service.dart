@@ -148,7 +148,7 @@ class RecipeService {
     );
   }
 
-  static Future<int?> _countAdminDocuments(Query<Map<String, dynamic>> query) async {
+  static Future<int?> _countDocuments(Query<Map<String, dynamic>> query) async {
     try {
       return (await query.count().get().timeout(_readTimeout)).count;
     } on FirebaseException {
@@ -170,6 +170,8 @@ class RecipeService {
           return 'Tidak ada koneksi internet ke Firestore.';
         case 'unauthenticated':
           return 'Sesi Anda telah berakhir. Silakan masuk kembali.';
+        case 'failed-precondition':
+          return 'Database belum siap untuk aksi ini. Coba lagi nanti atau hubungi admin.';
         default:
           return 'Gagal mengakses database. Silakan coba lagi.';
       }
@@ -247,11 +249,8 @@ class RecipeService {
     );
   }
 
-  static Future<List<Recipe>> fetchOwnRecipes(String uid) async =>
-      (await fetchOwnRecipesPage(uid)).recipes;
-
   static Future<int?> countOwnRecipes(String uid) async =>
-      isReady ? _countAdminDocuments(_recipes.where('authorId', isEqualTo: uid)) : null;
+      isReady ? _countDocuments(_recipes.where('authorId', isEqualTo: uid)) : null;
 
   static Future<List<Recipe>> fetchRecipesById(Iterable<String> ids) async {
     if (!isReady) return const [];
@@ -783,7 +782,7 @@ class RecipeService {
   }
 
   static Future<int?> countOpenReports() async => isReady
-      ? _countAdminDocuments(_reports.where('status', isEqualTo: 'open'))
+      ? _countDocuments(_reports.where('status', isEqualTo: 'open'))
       : null;
 
   static Future<ServiceResult> submitReport({
@@ -855,7 +854,7 @@ class RecipeService {
   }
 
   static Future<int?> countUsers() async =>
-      isReady ? _countAdminDocuments(_users) : null;
+      isReady ? _countDocuments(_users) : null;
 
   /// Admin membuat "undangan" profil. Akun login-nya baru terbentuk saat
   /// pemilik email tersebut mendaftar lewat aplikasi. Profil pending hanya

@@ -33,6 +33,23 @@ void main() {
     expect(tester.widget<FutureBuilder<Uint8List>>(builder).future, isNot(same(first)));
   });
 
+  testWidgets('Thumbnail jaringan dibatasi ke lebar dalam piksel perangkat', (tester) async {
+    await tester.pumpWidget(const MaterialApp(
+      home: MediaQuery(
+        data: MediaQueryData(devicePixelRatio: 2),
+        child: AppCachedImage(
+          imageUrl: 'https://example.com/foto.jpg',
+          width: 60,
+          height: 60,
+        ),
+      ),
+    ));
+
+    expect(tester.widget<Image>(find.byType(Image)).image,
+        isA<ResizeImage>().having((image) => image.width, 'width', 120)
+            .having((image) => image.height, 'height', isNull));
+  });
+
   final recipe = MockData.getInitialRecipes().first.copyWith(
     title: 'Sup Ayam Buatan Sendiri',
     description: 'Resep keluarga yang sudah tersimpan.',

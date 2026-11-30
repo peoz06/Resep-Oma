@@ -66,6 +66,16 @@ void main() {
     expect(message, isNot(contains('permission-denied')));
   });
 
+  test('Error failed-precondition memberi pesan yang aman untuk pengguna', () {
+    final message = RecipeService.errorMessage(FirebaseException(
+      plugin: 'cloud_firestore',
+      code: 'failed-precondition',
+      message: 'PESAN INTERNAL FIRESTORE',
+    ));
+    expect(message, contains('belum siap'));
+    expect(message, isNot(contains('PESAN INTERNAL FIRESTORE')));
+  });
+
   test('Koneksi katalog yang habis waktu memberi pesan untuk mencoba lagi', () {
     expect(RecipeService.errorMessage(TimeoutException('koneksi')),
         contains('Coba muat resep lagi'));

@@ -128,6 +128,9 @@ Tes rules emulator beserta prasyarat Node/Java dijelaskan di
   policy baru aktif. Kuota per pengguna belum tersedia.
 - Foto lama atau file yang berhasil diunggah saat penyimpanan Firestore gagal
   tidak dihapus otomatis. Pembersihan dilakukan manual oleh pemilik project.
+- Menghapus resep tidak otomatis menghapus ulasan Firestore, favorit, suka,
+  recook, notifikasi, atau laporan terkait. Ulasan tidak dapat dibaca lagi
+  setelah resep dihapus; pembersihan data terkait belum tersedia.
 - Upload avatar yang selesai setelah pergantian akun tidak dipasang ke akun
   baru; file yang sempat diunggah tetap harus dibersihkan manual.
 - Penghapusan akun beserta seluruh data dan foto serta penghapusan otomatis file

@@ -69,15 +69,19 @@ class _ProfilScreenState extends State<ProfilScreen> {
   bool _sortLatest = true;
   Future<(int, int)>? _followCounts;
   Future<Map<String, dynamic>?>? _draftFuture;
+  Future<int?>? _recipeCount;
+  late int _loadedRecipeCount;
 
   @override
   void initState() {
     super.initState();
     _name = widget.isLoggedIn ? widget.userName : 'Pengguna Tamu';
     _email = widget.isLoggedIn ? widget.userEmail : 'Belum masuk akun';
+    _loadedRecipeCount = widget.recipes.length;
     if (widget.userId != null) {
       _followCounts = RecipeService.followCounts(widget.userId!);
       _draftFuture = RecipeService.fetchDraft(widget.userId!);
+      _recipeCount = RecipeService.countOwnRecipes(widget.userId!);
     }
   }
 
@@ -92,6 +96,14 @@ class _ProfilScreenState extends State<ProfilScreen> {
           ? null
           : RecipeService.fetchDraft(widget.userId!);
     }
+    // Induk bisa menghapus resep langsung dari daftar yang sama.
+    if (widget.userId != oldWidget.userId ||
+        widget.recipes.length < _loadedRecipeCount) {
+      _recipeCount = widget.userId == null
+          ? null
+          : RecipeService.countOwnRecipes(widget.userId!);
+    }
+    _loadedRecipeCount = widget.recipes.length;
     if (widget.isLoggedIn != oldWidget.isLoggedIn ||
         widget.userName != oldWidget.userName ||
         widget.userEmail != oldWidget.userEmail) {
@@ -145,8 +157,8 @@ class _ProfilScreenState extends State<ProfilScreen> {
   }
 
   void _editProfileDialog() {
-    final nameCtrl = TextEditingController(text: _name);
-    final emailCtrl = TextEditingController(text: _email);
+    var name = _name;
+    var email = _email;
     bool saving = false;
 
     showDialog(
@@ -157,12 +169,14 @@ class _ProfilScreenState extends State<ProfilScreen> {
           content: SingleChildScrollView(child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              TextField(
-                  controller: nameCtrl,
+              TextFormField(
+                  initialValue: _name,
+                  onChanged: (value) => name = value,
                   decoration: const InputDecoration(labelText: 'Nama Lengkap')),
               const SizedBox(height: 10),
-              TextField(
-                  controller: emailCtrl,
+              TextFormField(
+                  initialValue: _email,
+                  onChanged: (value) => email = value,
                   decoration: const InputDecoration(labelText: 'Email')),
               if (widget.isLoggedIn)
                 TextButton(
@@ -182,12 +196,9 @@ class _ProfilScreenState extends State<ProfilScreen> {
               onPressed: saving
                   ? null
                   : () async {
-                      final newName = nameCtrl.text.trim().isEmpty
-                          ? _name
-                          : nameCtrl.text.trim();
-                      final newEmail = emailCtrl.text.trim().isEmpty
-                          ? _email
-                          : emailCtrl.text.trim();
+                      final newName = name.trim().isEmpty ? _name : name.trim();
+                      final newEmail =
+                          email.trim().isEmpty ? _email : email.trim();
 
                        AppUser? savedUser;
                        String? savedMessage;
@@ -456,22 +467,29 @@ class _ProfilScreenState extends State<ProfilScreen> {
           ),
           child: Column(
             children: [
-              Text(
-                widget.isLoggedIn
-                    ? '${myRecipes.length}${widget.onLoadMore != null ? '+' : ''}'
-                    : '0',
-                style: TextStyle(
-                  fontSize: 24,
-                  fontWeight: FontWeight.bold,
-                  color: colors.onSurface,
-                ),
+              FutureBuilder<int?>(
+                future: _recipeCount,
+                builder: (context, snapshot) {
+                  final count = snapshot.connectionState == ConnectionState.done
+                      ? snapshot.data
+                      : null;
+                  return Text(
+                    widget.isLoggedIn ? count?.toString() ?? '—' : '0',
+                    style: TextStyle(
+                      fontSize: 24,
+                      fontWeight: FontWeight.bold,
+                      color: colors.onSurface,
+                    ),
+                  );
+                },
               ),
               Text('Resep Saya',
                   style:
                       TextStyle(color: colors.onSurfaceVariant, fontSize: 12)),
               if (widget.isLoggedIn)
                 Text(
-                    '${myRecipes.fold<int>(0, (total, recipe) => total + recipe.likesCount)} suka',
+                    '${myRecipes.fold<int>(0, (total, recipe) => total + recipe.likesCount)} '
+                    'suka dari resep yang dimuat',
                     style:
                         TextStyle(color: colors.onSurfaceVariant, fontSize: 12)),
             ],

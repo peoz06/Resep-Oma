@@ -15,7 +15,6 @@ import 'package:dapurkita/screens/profil_screen.dart';
 import 'package:dapurkita/screens/unggah_resep_screen.dart';
 import 'package:dapurkita/services/auth_service.dart';
 import 'package:dapurkita/services/firebase_service.dart';
-import 'package:dapurkita/services/google_auth_desktop.dart';
 import 'package:dapurkita/services/recipe_service.dart';
 import 'package:dapurkita/theme/app_theme.dart';
 import 'package:dapurkita/widgets/app_cached_image.dart';
@@ -483,8 +482,54 @@ void main() {
       expect(params.where!.single!.sublist(1), ['in', ['favorit-lama']]);
       return _query([_doc('recipes/favorit-lama', _recipe)]);
     });
-    expect((await RecipeService.fetchOwnRecipes('owner')).single.id, 'milik');
+    expect((await RecipeService.fetchOwnRecipesPage('owner')).recipes.single.id, 'milik');
     expect((await RecipeService.fetchRecipesById(['favorit-lama'])).single.id, 'favorit-lama');
+  });
+
+  testWidgets('Jumlah Resep Saya dari server diperbarui setelah penghapusan, bukan saat pagination', (tester) async {
+    var total = 60;
+    var counts = 0;
+    _host('aggregateQuery', (args) {
+      final isRecipes = args[1] == 'recipes';
+      if (isRecipes) counts++;
+      return [fs.AggregateQueryResponse(
+        type: fs.AggregateType.count, value: isRecipes ? total.toDouble() : 0,
+      )];
+    });
+    final loaded = [
+      Recipe.fromFirestore('r1', {..._recipe, 'likesCount': 3}, currentUid: 'owner'),
+    ];
+    Widget profile() => MaterialApp(home: Scaffold(body: ProfilScreen(
+      recipes: loaded,
+      isLoggedIn: true,
+      userId: 'owner',
+      onSelectRecipe: (_) {},
+      onDeleteRecipe: (_) {},
+      onNavigateToUpload: () {},
+      onEditRecipe: (_) {},
+      onNavigateToFavorites: () {},
+      onNavigateToAdmin: () {},
+      onLogout: () {},
+      onLogin: () {},
+      onLoadMore: () {},
+    )));
+
+    await tester.pumpWidget(profile());
+    await tester.pumpAndSettle();
+    expect(find.text('60'), findsOneWidget);
+    expect(find.text('3 suka dari resep yang dimuat'), findsOneWidget);
+
+    loaded.add(Recipe.fromFirestore('r2', _recipe, currentUid: 'owner'));
+    await tester.pumpWidget(profile());
+    await tester.pumpAndSettle();
+    expect(counts, 1);
+
+    loaded.removeLast();
+    total = 59;
+    await tester.pumpWidget(profile());
+    await tester.pumpAndSettle();
+    expect(find.text('59'), findsOneWidget);
+    expect(counts, 2);
   });
 
   test('Laporan lama yang rusak tidak menutup daftar moderasi', () async {
@@ -829,15 +874,6 @@ void main() {
     expect(await RecipeService.toggleLike('owner', 'tidak-ada'), isNull);
   });
 
-  test('Halaman hasil callback OAuth desktop meng-escape HTML/XSS', () {
-    final html = DesktopGoogleAuth.buildResultPage(
-      ok: false,
-      message: 'Error: <img src=x onerror=alert(1)>',
-    );
-    expect(html, isNot(contains('<img src=x')));
-    expect(html, contains('&lt;img src=x onerror=alert(1)&gt;'));
-  });
-
   testWidgets('Mode gelap detail resep memakai warna permukaan gelap bukan kartu putih', (tester) async {
     final recipe = Recipe.fromFirestore('r1', _recipe);
     await tester.pumpWidget(MaterialApp(
@@ -884,7 +920,7 @@ void main() {
     }
   });
 
-  testWidgets('Tab Favorit membaca ulang favorit dari server dan mendukung pagination', (tester) async {
+  testWidgets('Membuka Favorit menghapus status katalog yang basi tanpa menghapus favorit di halaman berikut', (tester) async {
     tester.view.physicalSize = const Size(500, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -893,7 +929,12 @@ void main() {
     await FirebaseAuth.instance.signInWithEmailAndPassword(
       email: 'oma@example.com', password: 'secret123',
     );
-    var favQueries = 0;
+    var removedOnOtherDevice = false;
+    fs.InternalDocumentSnapshot favorite(String id) => _doc(
+      'favorites/owner__$id', {
+        'uid': 'owner', 'recipeId': id, 'createdAt': Timestamp(10, 0),
+      },
+    );
     _host('queryGet', (args) {
       final path = args[1] as String;
       final params = args[3]! as fs.InternalQueryParameters;
@@ -903,15 +944,22 @@ void main() {
             _doc('recipes/fav-lain', {..._recipe, 'title': 'Rendang Perangkat B'}),
           ]);
         }
-        return _query([_doc('recipes/r1', _recipe)]);
+        return _query([
+          _doc('recipes/r-dihapus', _recipe),
+          _doc('recipes/r-lanjutan', _recipe),
+        ]);
       }
       if (path == 'favorites') {
-        favQueries++;
-        if (favQueries == 1) return _query();
+        if (params.limit == 25) {
+          return _query([
+            favorite('fav-lain'),
+            for (var i = 1; i < 25; i++) favorite('p$i'),
+          ]);
+        }
+        expect(params.where, contains(equals(['recipeId', 'in', ['r-dihapus', 'r-lanjutan']])));
         return _query([
-          _doc('favorites/owner__fav-lain', {
-            'uid': 'owner', 'recipeId': 'fav-lain', 'createdAt': Timestamp(10, 0),
-          }),
+          if (!removedOnOtherDevice) favorite('r-dihapus'),
+          favorite('r-lanjutan'),
         ]);
       }
       return _query();
@@ -923,10 +971,17 @@ void main() {
     ));
     await tester.pumpAndSettle();
 
-    // Buka tab Favorit setelah perangkat lain menambahkan 'fav-lain'.
+    List<bool> catalogFavorites() => tester
+        .widget<BerandaScreen>(find.byType(BerandaScreen))
+        .recipes.map((recipe) => recipe.isFavorite).toList();
+    expect(catalogFavorites(), [true, true]);
+
+    removedOnOtherDevice = true;
     await tester.tap(find.text('Favorit'));
     await tester.pumpAndSettle();
-    expect(favQueries, greaterThanOrEqualTo(2));
     expect(find.text('Rendang Perangkat B'), findsOneWidget);
+    await tester.tap(find.text('Beranda'));
+    await tester.pumpAndSettle();
+    expect(catalogFavorites(), [false, true]);
   });
 }

@@ -97,11 +97,23 @@ class _AppCachedImageState extends State<AppCachedImage> {
     if (imageUrl.isEmpty) {
       imageWidget = _placeholder(context);
     } else if (AppCachedImage.isNetworkSource(imageUrl)) {
+      final pixelRatio = MediaQuery.maybeDevicePixelRatioOf(context) ?? 1;
+      // Batasi satu dimensi decode agar rasio aspek gambar tetap sama.
+      final cacheWidth = width != null && width.isFinite && width > 0
+          ? (width * pixelRatio).ceil()
+          : null;
       imageWidget = Image.network(
         imageUrl,
         width: width,
         height: height,
         fit: fit,
+        cacheWidth: cacheWidth,
+        cacheHeight: cacheWidth == null &&
+                height != null &&
+                height.isFinite &&
+                height > 0
+            ? (height * pixelRatio).ceil()
+            : null,
         errorBuilder: (context, error, stackTrace) => _placeholder(context),
         loadingBuilder: (context, child, loadingProgress) {
           if (loadingProgress == null) return child;
