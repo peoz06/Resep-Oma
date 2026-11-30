@@ -131,6 +131,22 @@ class RecipeService {
     }
   }
 
+  /// Baca satu dokumen terbaru dari server; jatuh ke cache bila offline atau timeout.
+  static Future<DocumentSnapshot<Map<String, dynamic>>> _readDocFresh(
+    DocumentReference<Map<String, dynamic>> ref,
+  ) async {
+    try {
+      return await ref
+          .get(const GetOptions(source: Source.server))
+          .timeout(_readTimeout);
+    } on TimeoutException {
+      return await ref.get(const GetOptions(source: Source.cache));
+    } on FirebaseException catch (e) {
+      if (e.code != 'unavailable') rethrow;
+      return await ref.get(const GetOptions(source: Source.cache));
+    }
+  }
+
   static Future<AdminPage<T>> _fetchAdminPage<T>(
     Query<Map<String, dynamic>> collection,
     T Function(DocumentSnapshot<Map<String, dynamic>>) decode,
@@ -485,25 +501,17 @@ class RecipeService {
     }
     final ids = recipeIds.toSet().toList();
     if (ids.isEmpty) return const {};
-    final result = <String, DateTime>{};
-    for (var start = 0; start < ids.length; start += 30) {
-      final favIds = ids
-          .skip(start)
-          .take(30)
-          .map((recipeId) => _favId(uid, recipeId))
-          .toList();
-      final snap = await _readFresh(
-        _favorites
-            .where('uid', isEqualTo: uid)
-            .where(FieldPath.documentId, whereIn: favIds),
-      );
-      for (final doc in snap.docs) {
-        if (doc.data() case {'recipeId': String id}) {
-          result[id] = DateTime.fromMillisecondsSinceEpoch(_createdAtOf(doc));
-        }
-      }
-    }
-    return result;
+    // Pakai get per dokumen agar tidak perlu composite index (uid + __name__)
+    // sekaligus memenuhi aturan `allow get` di Firestore Rules.
+    final docs = await Future.wait(
+      ids.map((recipeId) => _readDocFresh(_favorites.doc(_favId(uid, recipeId)))),
+    );
+    return {
+      for (final doc in docs)
+        if (doc.exists)
+          if (doc.data() case {'recipeId': String id})
+            id: DateTime.fromMillisecondsSinceEpoch(_createdAtOf(doc)),
+    };
   }
 
   /// Tambah/hapus favorit. Mengembalikan status favorit TERBARU, atau null
@@ -553,23 +561,15 @@ class RecipeService {
     }
     final ids = recipeIds.toSet().toList();
     if (ids.isEmpty) return const {};
-    final liked = <String>{};
-    for (var start = 0; start < ids.length; start += 30) {
-      final likeIds = ids
-          .skip(start)
-          .take(30)
-          .map((recipeId) => _favId(uid, recipeId))
-          .toList();
-      final snap = await _readFresh(
-        _likes
-            .where('uid', isEqualTo: uid)
-            .where(FieldPath.documentId, whereIn: likeIds),
-      );
-      liked.addAll(
-        snap.docs.map((d) => d.data()['recipeId']).whereType<String>(),
-      );
-    }
-    return liked;
+    // Pakai get per dokumen agar tidak perlu composite index (uid + __name__).
+    final docs = await Future.wait(
+      ids.map((recipeId) => _readDocFresh(_likes.doc(_favId(uid, recipeId)))),
+    );
+    return {
+      for (final doc in docs)
+        if (doc.exists)
+          if (doc.data()?['recipeId'] case String id) id,
+    };
   }
 
   /// Like dan angka pada resep selalu diubah dalam satu transaksi.

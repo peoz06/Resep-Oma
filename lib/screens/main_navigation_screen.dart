@@ -217,19 +217,20 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
       });
     } catch (e) {
       if (!isCurrent()) return;
-      final error = switch (e) {
-        ParallelWaitError(errors: (AsyncError? favorites, AsyncError? likes)) =>
-          favorites?.error ?? likes?.error ?? e,
-        _ => e,
-      };
       setState(() {
         _loadingRecipes = false;
-        _recipesError = RecipeService.errorMessage(error);
+        _recipesError = RecipeService.errorMessage(_unwrapError(e));
       });
       _showToast(_recipesError!);
     }
     if (isCurrent() && _showsPersonalRecipes) await _loadPersonalRecipes();
   }
+
+  Object _unwrapError(Object e) => switch (e) {
+        ParallelWaitError(errors: (AsyncError? first, AsyncError? second)) =>
+          first?.error ?? second?.error ?? e,
+        _ => e,
+      };
 
   Recipe _withRecipeActivity(Recipe recipe) => recipe.copyWith(
     isFavorite: _favoriteDates.containsKey(recipe.id),
@@ -365,7 +366,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
       }
     } catch (e) {
       if (isCurrent()) {
-        final message = RecipeService.errorMessage(e);
+        final message = RecipeService.errorMessage(_unwrapError(e));
         if (more) {
           _showToast(message);
         } else {
@@ -756,6 +757,8 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
             recipes: _recipes,
             userName: _currentUserName,
             userId: _currentUserId,
+            userAvatar: _currentUserAvatar,
+            onOpenProfile: () => _openUserTab(4),
             onSelectRecipe: _selectRecipe,
             onToggleFavorite: _toggleFavorite,
             onNavigateToExplore: () => _openUserTab(1),
@@ -764,6 +767,9 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
         case 1:
           currentScreenWidget = EksplorScreen(
             recipes: _recipes,
+            userId: _currentUserId,
+            userAvatar: _currentUserAvatar,
+            onOpenProfile: () => _openUserTab(4),
             onSelectRecipe: _selectRecipe,
             onToggleFavorite: _toggleFavorite,
             onShowToast: _showToast,
@@ -777,12 +783,17 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
             recipe: _editingRecipe,
             onPublishRecipe: _publishRecipe,
             userId: _currentUserId,
+            userAvatar: _currentUserAvatar,
+            onOpenProfile: () => _openUserTab(4),
             onShowToast: _showToast,
           );
           break;
         case 3:
           currentScreenWidget = FavoritScreen(
             recipes: _personalRecipes,
+            userId: _currentUserId,
+            userAvatar: _currentUserAvatar,
+            onOpenProfile: () => _openUserTab(4),
             onSelectRecipe: _selectRecipe,
             onToggleFavorite: _toggleFavorite,
             onShowToast: _showToast,

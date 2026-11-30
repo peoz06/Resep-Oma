@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../models/recipe_model.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_cached_image.dart';
+import '../widgets/page_header.dart';
 
 class FavoritScreen extends StatefulWidget {
   final List<Recipe> recipes;
@@ -10,6 +11,9 @@ class FavoritScreen extends StatefulWidget {
   final ValueChanged<String>? onShowToast;
   final VoidCallback? onLoadMore;
   final bool loadingMore;
+  final String? userId;
+  final String? userAvatar;
+  final VoidCallback? onOpenProfile;
 
   const FavoritScreen({
     super.key,
@@ -19,6 +23,9 @@ class FavoritScreen extends StatefulWidget {
     this.onShowToast,
     this.onLoadMore,
     this.loadingMore = false,
+    this.userId,
+    this.userAvatar,
+    this.onOpenProfile,
   });
 
   @override
@@ -71,6 +78,15 @@ class _FavoritScreenState extends State<FavoritScreen> {
     final header = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        // Header halaman: judul + notifikasi + avatar
+        PageHeader(
+          title: 'Favorit',
+          userId: widget.userId,
+          avatarUrl: widget.userAvatar,
+          onAvatarTap: widget.onOpenProfile,
+        ),
+        const SizedBox(height: 20),
+
         // Header
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,

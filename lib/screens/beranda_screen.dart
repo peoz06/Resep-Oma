@@ -6,6 +6,7 @@ import '../theme/app_theme.dart';
 import '../widgets/ai_fridge_sheet.dart';
 import '../widgets/app_cached_image.dart';
 import '../widgets/notifications_sheet.dart';
+import '../widgets/page_header.dart';
 
 class BerandaScreen extends StatefulWidget {
   final List<Recipe> recipes;
@@ -14,6 +15,8 @@ class BerandaScreen extends StatefulWidget {
   final VoidCallback onNavigateToExplore;
   final String userName;
   final String? userId;
+  final String? userAvatar;
+  final VoidCallback? onOpenProfile;
 
   const BerandaScreen({
     super.key,
@@ -23,6 +26,8 @@ class BerandaScreen extends StatefulWidget {
     required this.onNavigateToExplore,
     this.userName = 'Tamu',
     this.userId,
+    this.userAvatar,
+    this.onOpenProfile,
   });
 
   @override
@@ -78,6 +83,16 @@ class _BerandaScreenState extends State<BerandaScreen> {
     return ListView(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
       children: [
+        // Header halaman: judul + notifikasi + avatar
+        PageHeader(
+          title: 'Beranda',
+          userId: widget.userId,
+          avatarUrl: widget.userAvatar,
+          onAvatarTap: widget.onOpenProfile,
+          showUnreadIndicator: false,
+        ),
+        const SizedBox(height: 12),
+
         // Top Greeting & Icons Bar
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
