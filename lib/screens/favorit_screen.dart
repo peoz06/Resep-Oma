@@ -92,24 +92,11 @@ class _FavoritScreenState extends State<FavoritScreen> {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Resep Favorit',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.headlineLarge,
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    'Kumpulan inspirasi masakan yang kamu simpan',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                        color: colors.onSurfaceVariant, fontSize: 13),
-                  ),
-                ],
+              child: Text(
+                'Kumpulan inspirasi masakan yang kamu simpan',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(color: colors.onSurfaceVariant, fontSize: 13),
               ),
             ),
             const SizedBox(width: 12),
