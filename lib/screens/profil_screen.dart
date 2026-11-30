@@ -6,6 +6,7 @@ import '../services/recipe_service.dart';
 import '../services/storage_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_cached_image.dart';
+import '../widgets/page_header.dart';
 
 class ProfilScreen extends StatefulWidget {
   final List<Recipe> recipes;
@@ -311,6 +312,14 @@ class _ProfilScreenState extends State<ProfilScreen> {
     final header = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        // Header halaman: judul + notifikasi + avatar
+        PageHeader(
+          title: 'Profil',
+          userId: widget.userId,
+          avatarUrl: widget.userAvatar,
+        ),
+        const SizedBox(height: 16),
+
         // Profile Header
         Row(
           children: [

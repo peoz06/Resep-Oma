@@ -51,16 +51,23 @@ void main() {
         kind: PointerDeviceKind.mouse);
     expect(position.pixels, 0);
 
+    final mainScrollable = find.descendant(of: find.byType(BerandaScreen),
+        matching: find.byType(Scrollable)).first;
     await tester.scrollUntilVisible(find.text('Kategori'), 250,
-        scrollable: find.descendant(of: find.byType(BerandaScreen),
-            matching: find.byType(Scrollable)).first);
-    await tester.drag(find.text('Kategori'), const Offset(0, -120));
+        scrollable: mainScrollable);
     await tester.pumpAndSettle();
-    final categories = find.descendant(
+
+    // Tinggi header halaman menggeser posisi baris chip kategori, jadi
+    // pastikan barisnya terpasang lalu tampil di viewport sebelum digeser.
+    final categoriesFinder = find.descendant(
       of: find.byType(BerandaScreen),
       matching: find.byWidgetPredicate((widget) => widget is SingleChildScrollView &&
           widget.scrollDirection == Axis.horizontal),
-    ).first;
+    );
+    await tester.scrollUntilVisible(categoriesFinder, 250,
+        scrollable: mainScrollable);
+    await tester.pumpAndSettle();
+    final categories = categoriesFinder.first;
     final categoryPosition = tester.state<ScrollableState>(find.descendant(
       of: categories, matching: find.byType(Scrollable),
     )).position;

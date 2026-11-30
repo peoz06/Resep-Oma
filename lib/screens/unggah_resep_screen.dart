@@ -6,11 +6,14 @@ import '../services/recipe_service.dart';
 import '../services/storage_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_cached_image.dart';
+import '../widgets/page_header.dart';
 
 class UnggahResepScreen extends StatefulWidget {
   final Recipe? recipe;
   final VoidCallback onPublishRecipe;
   final String? userId;
+  final String? userAvatar;
+  final VoidCallback? onOpenProfile;
   final ValueChanged<String>? onShowToast;
 
   const UnggahResepScreen({
@@ -18,6 +21,8 @@ class UnggahResepScreen extends StatefulWidget {
     this.recipe,
     required this.onPublishRecipe,
     this.userId,
+    this.userAvatar,
+    this.onOpenProfile,
     this.onShowToast,
   });
 
@@ -516,6 +521,15 @@ class _UnggahResepScreenState extends State<UnggahResepScreen> {
     final form = ListView(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
       children: [
+        // Header halaman: judul + notifikasi + avatar
+        PageHeader(
+          title: 'Unggah Resep',
+          userId: widget.userId,
+          avatarUrl: widget.userAvatar,
+          onAvatarTap: widget.onOpenProfile,
+        ),
+        const SizedBox(height: 16),
+
         // Intro Banner
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
