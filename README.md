@@ -48,6 +48,66 @@ flutter build appbundle --release --dart-define-from-file=supabase.local.json
 Untuk Google Sign-In, daftarkan SHA-1 sertifikat yang menandatangani APK yang
 diterima pengguna. Untuk distribusi lewat Play, gunakan sertifikat Play App Signing.
 
+### Keystore bersama untuk tim
+
+Tim memakai satu keystore agar SHA-1 yang terdaftar di Firebase cocok untuk
+semua anggota. Detail keystore: alias `resepoma`, tipe PKCS12, SHA-1
+`3E:4A:8D:01:FC:09:D1:85:50:59:10:3F:CE:E7:C4:7D:AD:91:B8:F9` (sudah terdaftar
+di `android/app/google-services.json`). Minta file dan password lewat kanal
+privat, jangan lewat chat grup atau commit.
+
+1. Simpan keystore di luar folder repo:
+
+   ```bash
+   mkdir -p ~/keys && mv resep-oma.jks ~/keys/ && chmod 600 ~/keys/resep-oma.jks
+   ```
+
+2. Buat `android/key.properties` (sudah di-ignore Git; jangan pernah di-commit):
+
+   ```properties
+   storeFile=/home/USERNAME/keys/resep-oma.jks
+   storePassword=PASSWORD
+   keyAlias=resepoma
+   keyPassword=PASSWORD
+   ```
+
+3. Pastikan keystore benar:
+
+   ```bash
+   keytool -list -v -keystore ~/keys/resep-oma.jks -storepass "PASSWORD" \
+     | grep -E "Alias name|SHA1"
+   ```
+
+   SHA-1 harus sama dengan nilai di atas. Kalau beda, file yang diterima salah.
+
+4. Build dan install:
+
+   ```bash
+   flutter build apk --release --dart-define-from-file=supabase.local.json
+   adb uninstall com.example.dapurkita   # hanya sekali, saat pindah dari build debug
+   adb install build/app/outputs/flutter-apk/app-release.apk
+   ```
+
+5. Cocokkan sertifikat APK dengan Firebase:
+
+   ```bash
+   $(ls ~/Android/Sdk/build-tools/*/apksigner | tail -1) verify --print-certs \
+     build/app/outputs/flutter-apk/app-release.apk | grep -i sha-1
+   ```
+
+   Hasilnya harus `3e4a8d01fc09d1855059103fcec7c47dad91b8f9`.
+
+| Gejala | Penyebab dan solusi |
+|---|---|
+| `INSTALL_FAILED_UPDATE_INCOMPATIBLE` | Di perangkat masih ada build debug. Jalankan `adb uninstall com.example.dapurkita`. |
+| Google Sign-In gagal `ApiException: 10` | APK ditandatangani kunci lain. Periksa langkah 5 dan isi `key.properties`. |
+| APK release tidak tertandatangani | `key.properties` tidak ada atau ada field kosong. Keempat field wajib terisi. |
+| Upload foto gagal | Flag `--dart-define-from-file` tidak dipakai saat build. |
+
+Untuk Play Store, daftarkan juga SHA-1 dari Play App Signing di Firebase; itu
+terpisah dari keystore lokal. Backup keystore di dua tempat: kalau hilang,
+aplikasi tidak dapat diperbarui di Play Store.
+
 Panduan lanjutan:
 - [Konfigurasi bucket, upload, dan batas Supabase](SUPABASE_STORAGE.md)
 - [Moderasi, aturan akses, dan tes Firestore](MODERASI_FIREBASE.md)
