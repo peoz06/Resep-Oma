@@ -22,6 +22,14 @@
           }
         },
         {
+          "client_id": "581136907560-l4pvclscgrmc465l3idmaggq3j6iqdod.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.example.dapurkita",
+            "certificate_hash": "3e4a8d01fc09d1855059103fcee7c47dad91b8f9"
+          }
+        },
+        {
           "client_id": "581136907560-umfvnf7fekg18qtjhmuh07ie3st1nuci.apps.googleusercontent.com",
           "client_type": 3
         }
