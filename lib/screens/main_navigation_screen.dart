@@ -556,12 +556,18 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
   Future<void> _handleLogout({String? message}) async {
     if (_loggingOut || !mounted) return;
     _loggingOut = true;
+    String? googleWarning;
     try {
       await AuthService.signOut();
     } catch (_) {
-      _loggingOut = false;
-      _showToast('Gagal keluar dari akun. Silakan coba lagi.');
-      return;
+      if (AuthService.firebaseUser != null) {
+        _loggingOut = false;
+        _showToast('Gagal keluar dari akun. Silakan coba lagi.');
+        return;
+      }
+      // Sesi Firebase sudah berakhir; kegagalan Google tidak mengembalikannya.
+      googleWarning =
+          'Namun, sesi Google belum dapat dibersihkan. Coba lagi saat memilih akun Google.';
     }
     if (!mounted) return;
     final subscription = _profileSubscription;
@@ -577,8 +583,11 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
           .map((r) => r.copyWith(isLiked: false))
           .toList();
     });
-    _showToast(
-        message ?? 'Anda telah keluar. Sekarang menjelajah sebagai Tamu.');
+    final logoutMessage =
+        message ?? 'Anda telah keluar. Sekarang menjelajah sebagai Tamu.';
+    _showToast(googleWarning == null
+        ? logoutMessage
+        : '$logoutMessage $googleWarning');
     await subscription?.cancel();
     _loggingOut = false;
     if (mounted) await _loadRecipes();

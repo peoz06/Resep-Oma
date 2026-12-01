@@ -27,6 +27,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:google_sign_in_android/google_sign_in_android.dart';
+import 'package:google_sign_in_android/src/messages.g.dart' as google;
 import 'package:image_picker/image_picker.dart';
 
 class _FirestoreCodec extends fs.PigeonCodec {
@@ -61,7 +63,7 @@ void _host(String method, FutureOr<Object?> Function(List<Object?>) reply, {
   TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
       .setMockDecodedMessageHandler<Object?>(channel, (message) async {
     try {
-      return [await reply(message! as List<Object?>)];
+      return [await reply((message as List<Object?>?) ?? const [])];
     } on PlatformException catch (e) {
       return [e.code, e.message, e.details];
     }
@@ -72,6 +74,11 @@ void _authHost(String method, FutureOr<Object?> Function(List<Object?>) reply,
     {bool user = false}) => _host(method, reply,
       api: 'firebase_auth_platform_interface.FirebaseAuth${user ? 'User' : ''}HostApi',
       codec: auth.FirebaseAuthHostApi.pigeonChannelCodec);
+
+void _googleHost(String method, FutureOr<Object?> Function(List<Object?>) reply) =>
+    _host(method, reply,
+        api: 'google_sign_in_android.GoogleSignInApi',
+        codec: google.GoogleSignInApi.pigeonChannelCodec);
 
 final _metadata = fs.InternalSnapshotMetadata(hasPendingWrites: false, isFromCache: false);
 fs.InternalDocumentSnapshot _doc(String path, Map<String, dynamic>? data) =>
@@ -136,6 +143,15 @@ auth.InternalUserDetails _firebaseUser([String name = 'Oma']) =>
       providerData: [],
     );
 
+auth.InternalUserDetails _googleUser(String uid) => auth.InternalUserDetails(
+  userInfo: auth.InternalUserInfo(uid: uid, email: '$uid@example.com',
+      displayName: uid, isAnonymous: false, isEmailVerified: true),
+  providerData: [{
+    'providerId': 'google.com', 'uid': uid, 'email': '$uid@example.com',
+    'isAnonymous': false, 'isEmailVerified': true,
+  }],
+);
+
 final _profile = <String, dynamic>{
   'name': 'Oma', 'email': 'oma@example.com', 'role': 'user', 'status': 'active',
 };
@@ -155,6 +171,7 @@ void main() {
     TestFirebaseCoreHostApi.setUp(_CoreMock());
     await FirebaseService.init();
     expect(FirebaseService.isReady, isTrue);
+    GoogleSignInAndroid.registerWith();
     debugDefaultTargetPlatformOverride = null;
   });
   tearDownAll(() => debugDefaultTargetPlatformOverride = null);
@@ -1029,4 +1046,117 @@ void main() {
     await tester.pumpAndSettle();
     expect(catalogFavorites(), [false, true]);
   });
+
+  testWidgets('Logout Google dari sesi pulih membersihkan akun; login ulang bisa memilih akun lain atau batal', (tester) async {
+    tester.view.physicalSize = const Size(500, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    var initializations = 0;
+    var clears = 0;
+    var exchanges = 0;
+    var canceled = false;
+    _googleHost('getGoogleServicesJsonServerClientId', (_) {
+      initializations++;
+      return 'test-web-client';
+    });
+    _googleHost('clearCredentialState', (_) { clears++; return null; });
+    _googleHost('getCredential', (args) {
+      final request = args.single! as google.GetCredentialRequestParams;
+      expect(request.useButtonFlow, isTrue);
+      expect(request.serverClientId, 'test-web-client');
+      expect(clears, greaterThan(0));
+      return canceled
+          ? google.GetCredentialFailure(type: google.GetCredentialFailureType.canceled)
+          : google.GetCredentialSuccess(credential: google.PlatformGoogleIdTokenCredential(
+              email: 'other@example.com', uniqueId: 'other', idToken: 'test-other-token',
+            ));
+    });
+    _host('documentReferenceGet', (args) {
+      final path = (args[1]! as fs.DocumentReferenceRequest).path;
+      final uid = path.split('/').last;
+      return _doc(path, path.startsWith('users/') ? {
+        ..._profile, 'name': uid, 'email': '$uid@example.com', 'provider': 'google',
+      } : null);
+    });
+    _authHost('signInWithCredential', (_) =>
+        auth.InternalUserCredential(user: _googleUser('owner')));
+    // Sesi Firebase sudah ada setelah restart, tetapi SDK Google belum diinisialisasi.
+    await FirebaseAuth.instance.signInWithCredential(
+        GoogleAuthProvider.credential(idToken: 'test-restored-token'));
+    expect((await AuthService.restoreSession()).user?.uid, 'owner');
+    expect(initializations, 0);
+
+    await AuthService.signOut();
+    expect(FirebaseAuth.instance.currentUser, isNull);
+    expect(clears, 1, reason: 'Logout sesi pulih wajib membersihkan Credential Manager');
+
+    _authHost('signInWithCredential', (args) {
+      expect((args[1]! as Map)['idToken'], 'test-other-token');
+      exchanges++;
+      return auth.InternalUserCredential(user: _googleUser('other'));
+    });
+    final changed = await AuthService.signInWithGoogle();
+    expect(changed.ok, isTrue);
+    expect(changed.user?.uid, 'other');
+    expect(FirebaseAuth.instance.currentUser?.uid, 'other');
+    expect(initializations, 1);
+    expect(clears, 2, reason: 'Login eksplisit membersihkan pilihan akun lama');
+    expect(exchanges, 1);
+
+    await AuthService.signOut();
+    canceled = true;
+    final cancellation = await AuthService.signInWithGoogle();
+    expect(cancellation.ok, isFalse);
+    expect(cancellation.message, contains('dibatalkan'));
+    expect(FirebaseAuth.instance.currentUser, isNull);
+    expect(exchanges, 1);
+    canceled = false;
+    expect((await AuthService.signInWithGoogle()).user?.uid, 'other');
+    expect(initializations, 1, reason: 'Batal dan login ulang tidak menginisialisasi SDK lagi');
+
+    _host('queryGet', (_) => _query());
+    _host('aggregateQuery', (_) =>
+        [fs.AggregateQueryResponse(type: fs.AggregateType.count, value: 0)]);
+    _host('documentReferenceSnapshot', (_) => 'google-profile');
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(const MethodChannel(
+          'plugins.flutter.io/firebase_firestore/document/google-profile',
+          StandardMethodCodec(fs.PigeonCodec()),
+        ), (_) async => null);
+    await tester.pumpWidget(MaterialApp(
+      theme: AppTheme.lightTheme(),
+      home: MainNavigationScreen(darkMode: false, onToggleDarkMode: (_) {}),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Profil').last);
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Keluar'), 250,
+        scrollable: find.byType(Scrollable).first);
+    await Scrollable.ensureVisible(tester.element(find.text('Keluar')), alignment: 0.5);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Keluar'));
+    await tester.pumpAndSettle();
+    _authHost('signOut', (_) => throw PlatformException(code: 'unavailable'));
+    await tester.tap(find.widgetWithText(TextButton, 'Logout'));
+    await tester.pumpAndSettle();
+    expect(FirebaseAuth.instance.currentUser?.uid, 'other');
+    expect(tester.widget<ProfilScreen>(find.byType(ProfilScreen)).isLoggedIn, isTrue);
+    expect(find.textContaining('Gagal keluar dari akun'), findsOneWidget);
+
+    _authHost('signOut', (_) => null);
+    await tester.tap(find.text('Keluar'));
+    await tester.pumpAndSettle();
+    _googleHost('clearCredentialState', (_) =>
+        throw PlatformException(code: 'Clear Failed'));
+    await tester.tap(find.widgetWithText(TextButton, 'Logout'));
+    await tester.pumpAndSettle();
+
+    expect(FirebaseAuth.instance.currentUser, isNull);
+    expect(tester.widget<BerandaScreen>(find.byType(BerandaScreen)).userId, isNull);
+    expect(find.textContaining('sesi Google belum dapat dibersihkan'), findsOneWidget);
+    expect(initializations, 1);
+    await tester.pump(const Duration(seconds: 3));
+    expect(tester.takeException(), isNull);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 }

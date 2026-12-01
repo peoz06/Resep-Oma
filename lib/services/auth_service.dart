@@ -23,7 +23,7 @@ class AuthResult {
 ///
 /// Metode yang didukung: Email/Password dan Google Sign-In; tamu tanpa sesi.
 class AuthService {
-  static bool _googleInitialized = false;
+  static Future<void>? _googleInitialization;
 
   static bool get isReady => FirebaseService.isReady;
 
@@ -62,13 +62,15 @@ class AuthService {
 
   static Future<void> _safeSignOut() async {
     if (!isReady) return;
+    final signOutGoogle = _shouldSignOutGoogle;
     try {
       await _auth.signOut();
     } catch (_) {
       // diabaikan
     }
-    if (_googleInitialized) {
+    if (signOutGoogle) {
       try {
+        await _initializeGoogle();
         await GoogleSignIn.instance.signOut();
       } catch (_) {
         // diabaikan
@@ -78,12 +80,13 @@ class AuthService {
 
   static Future<void> signOut() async {
     if (!isReady) return;
-    await _auth.signOut();
-    if (_googleInitialized) {
-      try {
+    final signOutGoogle = _shouldSignOutGoogle;
+    try {
+      await _auth.signOut();
+    } finally {
+      if (signOutGoogle) {
+        await _initializeGoogle();
         await GoogleSignIn.instance.signOut();
-      } catch (_) {
-        // Sesi Firebase sudah berakhir; kegagalan Google tidak mengembalikannya.
       }
     }
   }
@@ -242,6 +245,20 @@ class AuthService {
         defaultTargetPlatform == TargetPlatform.macOS;
   }
 
+  static bool get _shouldSignOutGoogle =>
+      !kIsWeb &&
+      isGoogleSignInSupported &&
+      (_googleInitialization != null ||
+          firebaseUser?.providerData.any((provider) =>
+              provider.providerId == 'google.com') == true);
+
+  static Future<void> _initializeGoogle() =>
+      _googleInitialization ??= GoogleSignIn.instance.initialize(
+        clientId: Platform.isIOS || Platform.isMacOS
+            ? DefaultFirebaseOptions.ios.iosClientId
+            : null,
+      );
+
   static Future<AuthResult> signInWithGoogle() async {
     if (!isReady) return _notConfigured;
     if (!isGoogleSignInSupported) {
@@ -262,12 +279,9 @@ class AuthService {
       }
 
       final google = GoogleSignIn.instance;
-      final isApple = Platform.isIOS || Platform.isMacOS;
-      await google.initialize(
-        clientId: isApple ? DefaultFirebaseOptions.ios.iosClientId : null,
-      );
-      _googleInitialized = true;
-
+      await _initializeGoogle();
+      // Bersihkan sesi aktif agar login eksplisit dapat memilih akun lain.
+      await google.signOut();
       final account = await google.authenticate();
       final idToken = account.authentication.idToken;
 
@@ -289,6 +303,15 @@ class AuthService {
       if (e.code == GoogleSignInExceptionCode.canceled ||
           e.code == GoogleSignInExceptionCode.interrupted) {
         return const AuthResult(ok: false, message: 'Login Google dibatalkan.');
+      }
+      // Plugin Android balas noCredential saat akun atau Play services tak siap.
+      if ((e.description ?? '').toLowerCase().contains('no credential')) {
+        return const AuthResult(
+          ok: false,
+          message: 'Perangkat tidak dapat menampilkan pilihan akun Google. '
+              'Periksa akun Google dan Google Play services di pengaturan '
+              'perangkat, lalu coba lagi.',
+        );
       }
       return AuthResult(
         ok: false,
