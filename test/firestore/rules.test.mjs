@@ -19,6 +19,7 @@ const report = {
   reporterName: 'owner', reason: 'Spam', status: 'open', createdAt: serverTimestamp(),
 };
 const signedIn = (uid) => env.authenticatedContext(uid, { firebase: { sign_in_provider: 'password' } }).firestore();
+const signedInEmail = (uid, email) => env.authenticatedContext(uid, { firebase: { sign_in_provider: 'password' }, email }).firestore();
 const guest = () => env.unauthenticatedContext().firestore();
 const at = (db, path) => doc(db, path);
 
@@ -132,6 +133,24 @@ test('User tidak membaca profil orang lain; admin membaca daftar, tanpa delete p
   await assertFails(getDoc(at(signedIn('other'), 'users/owner')));
   await assertSucceeds(getDocs(collection(signedIn('admin'), 'users')));
   await assertFails(deleteDoc(at(signedIn('admin'), 'users/owner')));
+});
+test('Catatan pending hanya bisa dibaca dan dihapus oleh pemilik emailnya', async () => {
+  await env.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), 'users/pending1'), {
+      name: 'Undangan', email: 'baru@example.com', role: 'user', status: 'baru',
+      pending: true, createdAt: serverTimestamp(),
+    });
+  });
+  const pendingQ = (db) => query(collection(db, 'users'),
+    where('email', '==', 'baru@example.com'), where('pending', '==', true));
+  const owner = signedInEmail('newUser', 'baru@example.com');
+  const found = await assertSucceeds(getDocs(pendingQ(owner)));
+  assert.equal(found.size, 1);
+  const other = signedInEmail('other', 'lain@example.com');
+  await assertFails(getDocs(pendingQ(other)));
+  await assertFails(deleteDoc(at(other, 'users/pending1')));
+  await assertFails(deleteDoc(at(owner, 'users/owner')));
+  await assertSucceeds(deleteDoc(at(owner, 'users/pending1')));
 });
 test('Admin memblokir pengguna tanpa menghapus dokumen; akun tidak dapat membuka blokir sendiri', async () => {
   await assertSucceeds(updateDoc(at(signedIn('admin'), 'users/owner'), { status: 'banned' }));
@@ -340,10 +359,14 @@ test('Suka memerlukan transaksi penghitung; tamu dan akun lain tidak dapat memal
   await assertFails(getDoc(at(signedIn('admin'), 'notifications/like-other__recipe1')));
   await assertFails(updateDoc(at(db, 'notifications/like-other__recipe1'), { seen: true }));
   await assertSucceeds(updateDoc(at(signedIn('owner'), 'notifications/like-other__recipe1'), { seen: true }));
+  // Notifikasi like tidak boleh dihapus selama like masih ada.
+  await assertFails(deleteDoc(at(db, 'notifications/like-other__recipe1')));
   const undo = writeBatch(db);
   undo.update(at(db, 'recipes/recipe1'), { likesCount: 3 });
   undo.delete(at(db, 'likes/other__recipe1'));
+  undo.delete(at(db, 'notifications/like-other__recipe1'));
   await assertSucceeds(undo.commit());
+  assert.equal((await getDoc(at(signedIn('owner'), 'notifications/like-other__recipe1'))).exists(), false);
 });
 
 test('Recook hanya sekali per akun dan angka tidak bisa dinaikkan sendiri', async () => {

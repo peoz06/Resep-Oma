@@ -22,12 +22,12 @@ Perubahan rules di repo ini tidak otomatis dipublikasikan.
 | Koleksi | Tamu / Firebase Anonymous | Pengguna login | Admin aktif |
 |---|---|---|---|
 | `recipes` | read | create dengan authorId sendiri; update/delete milik sendiri jika aktif | create sendiri; read/update/delete semua |
-| `users` | ditolak | read sendiri; create sendiri sebagai user/active; update nama/email/avatar sendiri jika aktif | read semua; update pengguna lain termasuk role/status; create catatan pending; tanpa delete |
+| `users` | ditolak | read sendiri; hapus catatan pending milik email sendiri; create sendiri sebagai user/active; update nama/email/avatar sendiri jika aktif | read semua; update pengguna lain termasuk role/status; create catatan pending; tanpa delete umum |
 | `favorites` | ditolak | read/create/update/delete sendiri | hanya milik sendiri |
 | `likes`, `recooks` | ditolak | read milik sendiri; suka bisa dibatalkan, recook sekali per resep | sama seperti pengguna; tidak bisa menambah angka sembarang |
 | `follows` | ditolak | ikuti akun aktif; lihat hubungan sendiri dan jumlah pengikut sendiri | sama seperti pengguna |
 | `comments` | read pada resep yang ada | tulis/ubah/hapus ulasan sendiri | read semua; hapus ulasan bermasalah |
-| `notifications` | ditolak | baca notifikasi sendiri; aktivitas valid dibuat bersama aksi resep | sama seperti pengguna |
+| `notifications` | ditolak | baca notifikasi sendiri; aktivitas valid dibuat bersama aksi resep; pelaku unlike menghapus notifikasi like-nya | sama seperti pengguna |
 | `drafts` | ditolak | baca/tulis/hapus draf sendiri | sama seperti pengguna |
 | `reports` | ditolak | pengguna aktif membuat laporan dengan identitas sendiri | read/update/delete semua; create dengan identitas sendiri |
 | lainnya/subkoleksi | ditolak | ditolak | ditolak |
@@ -72,9 +72,11 @@ valid; aplikasi kemudian memeriksa profil dan sign out. Rules menolak penulisan
 resep nonaktif meskipun token masih ada. Resep tetap publik; favorit/laporan
 mengikuti izin login pada tabel, bukan pencabutan token global.
 
-Profil pending buatan admin hanya catatan, bukan akun Authentication. Registrasi
-tidak lagi mencari/menghapus profil orang lain berdasarkan email. Moderasi login
-harus menyasar dokumen dengan ID **UID Auth akun sebenarnya**, bukan ID pending.
+Profil pending buatan admin hanya catatan, bukan akun Authentication. Saat
+pemilik email mendaftar, aplikasi menghapus catatan pending dengan email yang
+sama (best effort; izin delete hanya untuk dokumen pending milik sendiri).
+Moderasi login harus menyasar dokumen dengan ID **UID Auth akun sebenarnya**,
+bukan ID pending.
 
 ## Privasi dan penghapusan
 

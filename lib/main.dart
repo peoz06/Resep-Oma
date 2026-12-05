@@ -1,32 +1,44 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/gestures.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'screens/main_navigation_screen.dart';
 import 'services/firebase_service.dart';
 import 'services/supabase_service.dart';
 import 'theme/app_theme.dart';
+
+const _darkModeKey = 'darkMode';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   // Aplikasi tetap jalan bila Firebase belum dikonfigurasi (mode offline).
   await FirebaseService.init();
   await SupabaseService.init();
-  runApp(const DapurKitaApp());
+  final prefs = await SharedPreferences.getInstance();
+  runApp(DapurKitaApp(
+    initialDarkMode: prefs.getBool(_darkModeKey) ?? false,
+  ));
 }
 
 class DapurKitaApp extends StatefulWidget {
-  const DapurKitaApp({super.key});
+  const DapurKitaApp({super.key, this.initialDarkMode = false});
+
+  final bool initialDarkMode;
 
   @override
   State<DapurKitaApp> createState() => _DapurKitaAppState();
 }
 
 class _DapurKitaAppState extends State<DapurKitaApp> {
-  bool _darkMode = false;
+  late bool _darkMode = widget.initialDarkMode;
 
   void _toggleDarkMode(bool value) {
     setState(() {
       _darkMode = value;
     });
+    // Preferensi tampilan per perangkat; kegagalan simpan tidak menghalangi UI.
+    SharedPreferences.getInstance()
+        .then((prefs) => prefs.setBool(_darkModeKey, value))
+        .catchError((_) => false);
   }
 
   @override
