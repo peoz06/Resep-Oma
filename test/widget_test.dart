@@ -31,6 +31,15 @@ void main() {
     expect(find.textContaining('Halo,'), findsOneWidget);
   });
 
+  testWidgets('Mode gelap awal dari preferensi diteruskan ke tema', (tester) async {
+    await tester.pumpWidget(const DapurKitaApp(initialDarkMode: true));
+    await bootstrap(tester);
+    expect(
+      tester.widget<MaterialApp>(find.byType(MaterialApp)).themeMode,
+      ThemeMode.dark,
+    );
+  });
+
   testWidgets('Kartu rekomendasi dan filter bisa digeser dengan mouse',
       (tester) async {
     await tester.pumpWidget(const DapurKitaApp());

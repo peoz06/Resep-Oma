@@ -74,13 +74,7 @@ class RecipeService {
   static const int maxRecipeRows = 12;
   static const int maxReportReason = 500;
 
-  /// Urutkan dokumen terbaru ke bawah berdasarkan field `createdAt`.
-  static int _newestFirst(
-    DocumentSnapshot<Map<String, dynamic>> a,
-    DocumentSnapshot<Map<String, dynamic>> b,
-  ) =>
-      _createdAtOf(b).compareTo(_createdAtOf(a));
-
+  /// Epoch milidetik `createdAt` dokumen; 0 bila tidak ada.
   static int _createdAtOf(DocumentSnapshot<Map<String, dynamic>> doc) {
     final value = doc.data()?['createdAt'];
     if (value is Timestamp) return value.millisecondsSinceEpoch;
@@ -237,14 +231,14 @@ class RecipeService {
     if (!isReady) return (recipes: const <Recipe>[], next: null);
     var query = _recipes
         .where('authorId', isEqualTo: uid)
-        .orderBy(FieldPath.documentId)
+        .orderBy('createdAt', descending: true)
+        .orderBy(FieldPath.documentId, descending: true)
         .limit(_pageSize);
     if (after != null) query = query.startAfterDocument(after);
     final snap = await _readFresh(query);
     final docs = snap.docs;
-    final sorted = docs.toList()..sort(_newestFirst);
     return (
-      recipes: sorted.map(_decodeRecipe).whereType<Recipe>().toList(),
+      recipes: docs.map(_decodeRecipe).whereType<Recipe>().toList(),
       next: docs.length == _pageSize ? docs.last : null,
     );
   }
@@ -598,6 +592,8 @@ class RecipeService {
           }
         } else {
           tx.delete(likeRef);
+          // Notifikasi like tidak boleh tertinggal setelah unlike.
+          if (notification.exists) tx.delete(notificationRef);
         }
         return liked;
       });
@@ -865,8 +861,9 @@ class RecipeService {
   }) async {
     if (!isReady) return _notConfigured;
     try {
+      final normalized = email.trim().toLowerCase();
       final query = await _users
-          .where('email', isEqualTo: email)
+          .where('email', isEqualTo: normalized)
           .limit(5)
           .get()
           .timeout(const Duration(seconds: 6));
@@ -880,7 +877,7 @@ class RecipeService {
 
       await _users.add({
         'name': name,
-        'email': email,
+        'email': normalized,
         'role': 'user',
         'status': 'baru',
         'avatar': null,

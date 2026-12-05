@@ -114,7 +114,7 @@ class AuthService {
       final profile = AppUser.fromAuth(
         user.uid,
         name: name,
-        email: email,
+        email: email.trim().toLowerCase(),
         provider: 'password',
       );
       try {
@@ -141,6 +141,12 @@ class AuthService {
         } catch (_) {
           // Akun tetap bisa dipakai; email verifikasi dapat dikirim ulang dari profil.
         }
+      }
+      // Catatan pending admin untuk email ini sudah tidak relevan.
+      try {
+        await _removePendingProfiles(email);
+      } catch (_) {
+        // Best effort: rules lama atau offline jangan menggagalkan registrasi.
       }
       return await _completeSignIn(user);
     } on FirebaseAuthException catch (e) {
@@ -432,6 +438,20 @@ class AuthService {
             (doc) =>
                 doc.exists ? AppUser.fromFirestore(doc.id, doc.data()!) : null,
           );
+
+  /// Hapus catatan pending buatan admin yang emailnya kini sudah mendaftar.
+  static Future<void> _removePendingProfiles(String email) async {
+    final normalized = email.trim().toLowerCase();
+    if (normalized.isEmpty) return;
+    final pending = await _users
+        .where('email', isEqualTo: normalized)
+        .where('pending', isEqualTo: true)
+        .get()
+        .timeout(const Duration(seconds: 6));
+    for (final doc in pending.docs) {
+      await doc.reference.delete();
+    }
+  }
 
   static Future<void> _syncRecipeAuthors(AppUser profile) async {
     final recipes = await FirebaseFirestore.instance.collection('recipes')

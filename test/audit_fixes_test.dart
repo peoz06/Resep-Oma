@@ -871,10 +871,11 @@ void main() {
     expect(store.containsKey('likes/owner__r1'), isTrue);
     expect(store['notifications/like-owner__r1']?['recipientId'], 'koki-lain');
 
-    // Unlike: menurunkan likesCount dan menghapus dokumen likes.
+    // Unlike: menurunkan likesCount, menghapus dokumen likes dan notifikasi like.
     expect(await RecipeService.toggleLike('owner', 'r1'), isFalse);
     expect(store['recipes/r1']?['likesCount'], 2);
     expect(store.containsKey('likes/owner__r1'), isFalse);
+    expect(store.containsKey('notifications/like-owner__r1'), isFalse);
 
     // Recook pertama berhasil; recook kedua ditolak karena sudah ada.
     final firstRecook = await RecipeService.markRecook('owner', 'r1');
