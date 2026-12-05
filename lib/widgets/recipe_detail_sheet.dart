@@ -133,7 +133,7 @@ class _RecipeDetailSheetState extends State<RecipeDetailSheet> {
       widget.onShowToast?.call('Masuk akun untuk menulis ulasan.');
       return;
     }
-    final text = TextEditingController();
+    var reviewText = '';
     var rating = 5;
     final input = await showDialog<(String, int)>(
       context: context,
@@ -148,19 +148,23 @@ class _RecipeDetailSheetState extends State<RecipeDetailSheet> {
                 icon: Icon(star <= rating ? Icons.star : Icons.star_border,
                     color: AppColors.primary),
               )]),
-            TextField(controller: text, maxLength: 500, maxLines: 3,
+            // Tanpa controller lokal: dispose controller saat dialog masih animasi
+            // keluar membuat TextField memakai objek yang sudah dibuang.
+            TextField(
+                onChanged: (value) => reviewText = value,
+                maxLength: 500, maxLines: 3,
                 decoration: const InputDecoration(labelText: 'Ulasan resep')),
           ]),
           actions: [
             TextButton(onPressed: () => Navigator.pop(dialog), child: const Text('Batal')),
             TextButton(onPressed: () {
-              if (text.text.trim().isNotEmpty) Navigator.pop(dialog, (text.text.trim(), rating));
+              final trimmed = reviewText.trim();
+              if (trimmed.isNotEmpty) Navigator.pop(dialog, (trimmed, rating));
             }, child: const Text('Kirim')),
           ],
         ),
       ),
     );
-    text.dispose();
     if (input == null || !mounted) return;
     final result = await RecipeService.addComment(
       uid: widget.currentUserId!, recipeId: widget.recipe.id,
