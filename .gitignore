@@ -12,7 +12,5 @@ coverage/
 macos/Flutter/GeneratedPluginRegistrant.swift
 windows/flutter/generated_plugin_registrant.cc
 windows/flutter/generated_plugins.cmake
-supabase/migrations/20261123000100_secure_photo_uploads.sql
-supabase/tests/storage_photo_policy.sql
 panduan.md
 package.json

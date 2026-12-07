@@ -377,6 +377,10 @@ void main() {
       email: 'oma@example.com', password: 'secret123',
     );
     final revisions = <Object?>[];
+    _host('documentReferenceGet', (args) {
+      final path = (args[1]! as fs.DocumentReferenceRequest).path;
+      return _doc(path, null);
+    });
     _host('documentReferenceSet', (args) {
       final request = args[1]! as fs.DocumentReferenceRequest;
       expect(request.path, 'drafts/owner');
@@ -390,6 +394,40 @@ void main() {
       expect(saved.revision, revisions.last);
     }
     expect(revisions.toSet(), hasLength(2));
+  });
+
+  test('Draf perangkat lain tidak tertimpa tanpa konfirmasi', () async {
+    await FirebaseAuth.instance.signInWithEmailAndPassword(
+      email: 'oma@example.com', password: 'secret123',
+    );
+    Map<String, dynamic>? draft = {
+      'title': 'Versi B', 'updatedAt': Timestamp(2, 0), 'revision': 'versi-baru',
+    };
+    var writes = 0;
+    _host('documentReferenceGet', (args) {
+      final path = (args[1]! as fs.DocumentReferenceRequest).path;
+      return _doc(path, path == 'drafts/owner' ? draft : _profile);
+    });
+    _host('documentReferenceSet', (args) {
+      writes++;
+      draft = Map<String, dynamic>.from(
+          (args[1]! as fs.DocumentReferenceRequest).data!);
+      return null;
+    });
+
+    final blocked = await RecipeService.saveDraft('owner', {'title': 'Versi A'},
+        expectedVersion: 'versi-asli');
+    expect(blocked.conflict, isTrue);
+    expect(blocked.result.ok, isFalse);
+    expect(writes, 0);
+    expect(draft?['title'], 'Versi B');
+
+    final forced = await RecipeService.saveDraft('owner', {'title': 'Versi A'},
+        expectedVersion: 'versi-asli', force: true);
+    expect(forced.result.ok, isTrue);
+    expect(forced.conflict, isFalse);
+    expect(writes, 1);
+    expect(draft?['title'], 'Versi A');
   });
 
   testWidgets('Pembaruan sosial membaca satu resep tanpa mereset pencarian dan scroll', (tester) async {
@@ -571,16 +609,17 @@ void main() {
       expect(args[1], 'users');
       final params = args[3]! as fs.InternalQueryParameters;
       expect(params.limit, 25);
-      expect(params.orderBy, [[FieldPath.documentId, false]]);
+      expect(params.orderBy!.first, ['createdAt', true]);
       if (++reads == 1) {
         expect(params.startAfter, isNull);
         return _query([
           for (var i = 0; i < 25; i++)
-            _doc('users/u${i.toString().padLeft(2, '0')}', _profile),
+            _doc('users/u${i.toString().padLeft(2, '0')}',
+                {..._profile, 'createdAt': Timestamp(i, 0)}),
         ]);
       }
-      expect(params.startAfter, ['u24']);
-      return _query([_doc('users/u25', {..._profile, 'name': 'Pengguna berikut'})]);
+      expect(params.startAfter, [Timestamp(24, 0), 'u24']);
+      return _query([_doc('users/u25', {..._profile, 'createdAt': Timestamp(25, 0), 'name': 'Pengguna berikut'})]);
     });
     _host('aggregateQuery', (args) {
       expect(args[1], 'users');
@@ -614,16 +653,19 @@ void main() {
       expect(args[1], 'reports');
       final params = args[3]! as fs.InternalQueryParameters;
       expect(params.limit, 25);
-      expect(params.orderBy, [[FieldPath.documentId, false]]);
+      expect(params.orderBy!.first, ['createdAt', true]);
       if (++reads == 1) {
         expect(params.startAfter, isNull);
         return _query([
           for (var i = 0; i < 25; i++)
-            _doc('reports/r${i.toString().padLeft(2, '0')}', {'status': 'resolved'}),
+            _doc('reports/r${i.toString().padLeft(2, '0')}',
+                {'status': 'resolved', 'createdAt': Timestamp(i, 0)}),
         ]);
       }
-      expect(params.startAfter, ['r24']);
-      return _query([_doc('reports/r25', {'recipeId': 'r1', 'status': 'open'})]);
+      expect(params.startAfter, [Timestamp(24, 0), 'r24']);
+      return _query([
+        _doc('reports/r25', {'recipeId': 'r1', 'status': 'open', 'createdAt': Timestamp(25, 0)}),
+      ]);
     });
     _host('aggregateQuery', (args) {
       expect(args[1], 'reports');
@@ -687,7 +729,7 @@ void main() {
       expect(args[1], 'recipes/r1/comments');
       final params = args[3]! as fs.InternalQueryParameters;
       expect(params.limit, 20);
-      expect(params.orderBy, [['createdAt', true]]);
+      expect(params.orderBy!.first, ['createdAt', true]);
       return _query([_doc('recipes/r1/comments/c1', {'rating': 5, 'text': 'Enak'})]);
     });
     expect((await RecipeService.fetchComments('r1')).single['rating'], 5);

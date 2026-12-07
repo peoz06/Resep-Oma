@@ -783,10 +783,18 @@ class _RecipeDetailSheetState extends State<RecipeDetailSheet> {
                         if (comments.isEmpty) {
                           return const Text('Belum ada ulasan.');
                         }
-                        final average = comments.fold<int>(0, (n, item) =>
-                            n + (item['rating'] as num).toInt()) / comments.length;
+                        final rated = comments
+                            .where((item) => item['rating'] is num)
+                            .toList();
+                        final average = rated.isEmpty
+                            ? null
+                            : rated.fold<int>(
+                                    0, (n, item) => n + (item['rating'] as num).toInt()) /
+                                rated.length;
                         return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          Text('★ ${average.toStringAsFixed(1)} / 5 • ${comments.length} ulasan terbaru'),
+                          Text(average == null
+                              ? '★ – / 5 • ${comments.length} ulasan terbaru'
+                              : '★ ${average.toStringAsFixed(1)} / 5 • ${comments.length} ulasan terbaru'),
                           const Text('Rata-rata dari maksimal 20 ulasan terbaru, bukan seluruh ulasan.'),
                           for (final item in comments) ListTile(
                             contentPadding: EdgeInsets.zero,
