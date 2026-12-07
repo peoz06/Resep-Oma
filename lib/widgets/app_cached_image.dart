@@ -115,10 +115,14 @@ class _AppCachedImageState extends State<AppCachedImage> {
             ? (height * pixelRatio).ceil()
             : null,
         errorBuilder: (context, error, stackTrace) => _placeholder(context),
-        loadingBuilder: (context, child, loadingProgress) {
-          if (loadingProgress == null) return child;
-          return _loadingPlaceholder(context);
-        },
+        loadingBuilder: (context, child, loadingProgress) => AnimatedSwitcher(
+          duration: MediaQuery.of(context).disableAnimations
+              ? Duration.zero
+              : const Duration(milliseconds: 200),
+          child: loadingProgress == null
+              ? child
+              : _loadingPlaceholder(context),
+        ),
       );
     } else if (_localBytes case final future?) {
       imageWidget = FutureBuilder<Uint8List>(

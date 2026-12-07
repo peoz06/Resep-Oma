@@ -44,10 +44,9 @@ class _PageHeaderState extends State<PageHeader> {
   }
 
   void _syncUnreadStream() {
-    _unreadNotifications =
-        widget.userId != null && RecipeService.isReady
-            ? RecipeService.watchNotifications(widget.userId!, unreadOnly: true)
-            : null;
+    _unreadNotifications = widget.userId != null && RecipeService.isReady
+        ? RecipeService.watchUnreadNotifications(widget.userId!)
+        : null;
   }
 
   Widget _buildAvatar() {

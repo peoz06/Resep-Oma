@@ -28,18 +28,15 @@ void main() {
           recipe: recipe,
           currentUserId: 'owner',
           onToggleFavorite: () async => true,
-          onShowToast: (_) {},
+          onShowToast: (_, {bool error = false}) {},
         ),
       ),
     ));
     await tester.pumpAndSettle();
 
     final button = find.text('Tulis ulasan');
-    await tester.scrollUntilVisible(button, 200, scrollable: find
-        .descendant(
-            of: find.byType(RecipeDetailSheet),
-            matching: find.byType(Scrollable))
-        .first);
+    await tester.ensureVisible(button);
+    await tester.pumpAndSettle();
     await tester.tap(button);
     await tester.pumpAndSettle();
 

@@ -24,7 +24,7 @@ class ProfilScreen extends StatefulWidget {
   final String userName;
   final String userEmail;
   final String? userAvatar;
-  final ValueChanged<String>? onShowToast;
+  final ToastCallback? onShowToast;
   final bool darkMode;
   final ValueChanged<bool>? onToggleDarkMode;
   final VoidCallback? onLoadMore;
@@ -114,8 +114,9 @@ class _ProfilScreenState extends State<ProfilScreen> {
 
   Future<void> _changeAvatar() async {
     if (!widget.isLoggedIn || widget.userId == null) {
-      widget.onShowToast
-          ?.call('Masuk akun terlebih dahulu untuk mengubah foto profil.');
+      widget.onShowToast?.call(
+          'Masuk akun terlebih dahulu untuk mengubah foto profil.',
+          error: true);
       return;
     }
     final file = await StorageService.pickImage();
@@ -131,13 +132,15 @@ class _ProfilScreenState extends State<ProfilScreen> {
         uid: uid,
       );
     } on ImageUploadException catch (e) {
-      if (mounted) widget.onShowToast?.call(e.message);
+      if (mounted) widget.onShowToast?.call(e.message, error: true);
       return;
     }
 
     if (!mounted) return;
     if (uid != widget.userId || uid != AuthService.firebaseUser?.uid) {
-      widget.onShowToast?.call('Akun berubah saat upload. Foto tidak dipasang; hapus file lama secara manual.');
+      widget.onShowToast?.call(
+          'Akun berubah saat upload. Foto tidak dipasang; hapus file lama secara manual.',
+          error: true);
       return;
     }
     final res = await AuthService.updateProfile(avatar: url);
@@ -148,6 +151,7 @@ class _ProfilScreenState extends State<ProfilScreen> {
       widget.onShowToast?.call(
         'Foto sudah terunggah ke Supabase, tetapi profil gagal disimpan ke Firestore. '
         'File tetap tersimpan dan tidak dihapus. ${res.message}',
+        error: true,
       );
       return;
     }
@@ -222,6 +226,7 @@ class _ProfilScreenState extends State<ProfilScreen> {
                             res.message.isEmpty
                                 ? 'Gagal menyimpan profil.'
                                 : res.message,
+                            error: true,
                           );
                           return;
                         }
@@ -286,7 +291,7 @@ class _ProfilScreenState extends State<ProfilScreen> {
             ElevatedButton(
               onPressed: saving ? null : () async {
                 if (newCtrl.text != confirmCtrl.text) {
-                  widget.onShowToast?.call('Konfirmasi kata sandi baru tidak sesuai.');
+                  widget.onShowToast?.call('Konfirmasi kata sandi baru tidak sesuai.', error: true);
                   return;
                 }
                 setDialogState(() => saving = true);
@@ -295,7 +300,7 @@ class _ProfilScreenState extends State<ProfilScreen> {
                 );
                 if (!dialogContext.mounted) return;
                 setDialogState(() => saving = false);
-                widget.onShowToast?.call(res.message);
+                widget.onShowToast?.call(res.message, error: !res.ok);
                 if (res.ok) Navigator.pop(dialogContext);
               },
               child: const Text('Simpan'),
@@ -445,7 +450,7 @@ class _ProfilScreenState extends State<ProfilScreen> {
               trailing: TextButton(
                   onPressed: () async {
                     final result = await AuthService.sendVerificationEmail();
-                    widget.onShowToast?.call(result.message);
+                    widget.onShowToast?.call(result.message, error: !result.ok);
                     if (mounted) setState(() {});
                   },
                   child: const Text('Kirim tautan')),
@@ -546,7 +551,7 @@ class _ProfilScreenState extends State<ProfilScreen> {
                             expectedVersion: expectedVersion,
                           );
                           if (!mounted) return;
-                          widget.onShowToast?.call(result.message);
+                          widget.onShowToast?.call(result.message, error: !result.ok);
                           setState(() {
                             _draftFuture =
                                 RecipeService.fetchDraft(widget.userId!);
@@ -744,7 +749,7 @@ class _ProfilScreenState extends State<ProfilScreen> {
                 children: [
                   _buildSettingTile(
                     icon: Icons.bookmark,
-                    label: 'Resep Favorit / Disimpan',
+                    label: 'Resep Favorit',
                     onTap: widget.onNavigateToFavorites,
                   ),
                   if (widget.isAdmin) ...[
@@ -759,7 +764,8 @@ class _ProfilScreenState extends State<ProfilScreen> {
                   if (widget.onToggleDarkMode != null) ...[
                     SwitchListTile(
                       title: const Text('Mode Gelap'),
-                      secondary: const Icon(Icons.dark_mode_outlined),
+                      secondary: _settingIcon(
+                          Icons.dark_mode_outlined, colors.onSurfaceVariant),
                       value: widget.darkMode,
                       onChanged: widget.onToggleDarkMode,
                     ),
@@ -920,6 +926,14 @@ class _ProfilScreenState extends State<ProfilScreen> {
     );
   }
 
+  /// Lingkaran ikon yang sama untuk semua baris setelan (termasuk Mode Gelap),
+  /// supaya ikon sejajar rapi satu kolom.
+  Widget _settingIcon(IconData icon, Color fg) => CircleAvatar(
+        radius: 18,
+        backgroundColor: fg.withValues(alpha: 0.12),
+        child: Icon(icon, color: fg, size: 18),
+      );
+
   Widget _buildSettingTile({
     required IconData icon,
     required String label,
@@ -928,14 +942,9 @@ class _ProfilScreenState extends State<ProfilScreen> {
   }) {
     final colors = context.colors;
     final fg = color ?? colors.onSurfaceVariant;
-    final tileColor = fg.withValues(alpha: 0.12);
     return ListTile(
       onTap: onTap,
-      leading: CircleAvatar(
-        radius: 18,
-        backgroundColor: tileColor,
-        child: Icon(icon, color: fg, size: 18),
-      ),
+      leading: _settingIcon(icon, fg),
       title: Text(
         label,
         style: TextStyle(

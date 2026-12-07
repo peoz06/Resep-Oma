@@ -830,7 +830,7 @@ void main() {
       recipes: const [], isLoggedIn: true, userId: 'owner', userName: 'Oma',
       onSelectRecipe: (_) {}, onDeleteRecipe: (_) {}, onEditRecipe: (_) {},
       onNavigateToUpload: () {}, onNavigateToFavorites: () {}, onNavigateToAdmin: () {},
-      onLogout: () {}, onLogin: () {}, onShowToast: (msg) => toast = msg,
+      onLogout: () {}, onLogin: () {}, onShowToast: (msg, {bool error = false}) => toast = msg,
     ))));
     await tester.pumpAndSettle();
     expect(find.text('Draf: Draf Lama'), findsOneWidget);
@@ -980,7 +980,7 @@ void main() {
           recipe: Recipe.fromFirestore('r1', {..._recipe, 'authorId': 'koki-lain'}),
           currentUserId: login.user!.uid,
           onToggleFavorite: () async => true,
-          onShowToast: messages.add,
+          onShowToast: (msg, {bool error = false}) => messages.add(msg),
         ),
         child: const Text('Buka detail resep'),
       ),
@@ -989,9 +989,8 @@ void main() {
     await tester.pumpAndSettle();
     final reportButton = find.text('Laporkan Resep ini');
     final detail = find.byType(RecipeDetailSheet);
-    await tester.scrollUntilVisible(reportButton, 200, scrollable: find.descendant(
-      of: detail, matching: find.byType(Scrollable),
-    ).first);
+    await tester.ensureVisible(reportButton);
+    await tester.pumpAndSettle();
     await tester.tap(reportButton);
     await tester.pumpAndSettle();
 

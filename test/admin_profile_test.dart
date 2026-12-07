@@ -16,6 +16,7 @@ void main() {
         userEmail: 'admin-aktif@example.com',
         userAvatar: '',
         onEditProfile: () => editRequested = true,
+        onExitAdmin: () {},
         darkMode: false,
         onToggleDarkMode: (_) {},
         onLogoutAdmin: () {},
@@ -58,7 +59,7 @@ void main() {
       onNavigateToAdmin: () => fail('Pengguna biasa tidak boleh melihat tombol admin'),
       onLogout: () {},
       onLogin: () {},
-      onShowToast: (text) => message = text,
+      onShowToast: (text, {bool error = false}) => message = text,
     ))));
     expect(find.byIcon(Icons.settings), findsNothing);
     await tester.scrollUntilVisible(find.text('PENGATURAN AKUN'), 250,

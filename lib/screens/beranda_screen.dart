@@ -366,12 +366,18 @@ class _BerandaScreenState extends State<BerandaScreen> {
                     ? 'Hapus dari favorit'
                     : 'Simpan ke favorit',
                 onPressed: () => widget.onToggleFavorite(recipe.id),
-                icon: Icon(
-                  recipe.isFavorite ? Icons.favorite : Icons.favorite_border,
-                  color: recipe.isFavorite
-                      ? const Color(0xFFFF4D6D)
-                      : Colors.white70,
-                  size: 18,
+                icon: AnimatedSwitcher(
+                  duration: context.motionFast,
+                  transitionBuilder: (child, animation) =>
+                      ScaleTransition(scale: animation, child: child),
+                  child: Icon(
+                    recipe.isFavorite ? Icons.favorite : Icons.favorite_border,
+                    key: ValueKey(recipe.isFavorite),
+                    color: recipe.isFavorite
+                        ? const Color(0xFFFF4D6D)
+                        : Colors.white70,
+                    size: 18,
+                  ),
                 ),
                 style: IconButton.styleFrom(
                   backgroundColor: Colors.white.withValues(alpha: 0.12),
@@ -529,12 +535,18 @@ class _BerandaScreenState extends State<BerandaScreen> {
                       ? 'Hapus dari favorit'
                       : 'Simpan ke favorit',
                   onPressed: () => widget.onToggleFavorite(item.id),
-                  icon: Icon(
-                    item.isFavorite ? Icons.favorite : Icons.favorite_border,
-                    color: item.isFavorite
-                        ? const Color(0xFFFF4D6D)
-                        : Colors.white60,
-                    size: 16,
+                  icon: AnimatedSwitcher(
+                    duration: context.motionFast,
+                    transitionBuilder: (child, animation) =>
+                        ScaleTransition(scale: animation, child: child),
+                    child: Icon(
+                      item.isFavorite ? Icons.favorite : Icons.favorite_border,
+                      key: ValueKey(item.isFavorite),
+                      color: item.isFavorite
+                          ? const Color(0xFFFF4D6D)
+                          : Colors.white60,
+                      size: 16,
+                    ),
                   ),
                   style: IconButton.styleFrom(
                     backgroundColor: Colors.white.withValues(alpha: 0.12),

@@ -176,7 +176,7 @@ void main() {
     await tester.pumpWidget(MaterialApp(home: Scaffold(body: UnggahResepScreen(
       userId: 'user',
       onPublishRecipe: () {},
-      onShowToast: (text) => message = text,
+      onShowToast: (text, {bool error = false}) => message = text,
     ))));
     await scrollToDetailEnd(tester);
     expect(tester.widgetList<TextField>(find.byType(TextField))

@@ -8,7 +8,7 @@ class FavoritScreen extends StatefulWidget {
   final List<Recipe> recipes;
   final ValueChanged<Recipe> onSelectRecipe;
   final ValueChanged<String> onToggleFavorite;
-  final ValueChanged<String>? onShowToast;
+  final ToastCallback? onShowToast;
   final VoidCallback? onLoadMore;
   final bool loadingMore;
   final String? userId;
