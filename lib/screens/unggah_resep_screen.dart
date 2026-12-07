@@ -14,7 +14,7 @@ class UnggahResepScreen extends StatefulWidget {
   final String? userId;
   final String? userAvatar;
   final VoidCallback? onOpenProfile;
-  final ValueChanged<String>? onShowToast;
+  final ToastCallback? onShowToast;
 
   const UnggahResepScreen({
     super.key,
@@ -126,7 +126,7 @@ class _UnggahResepScreenState extends State<UnggahResepScreen> {
         _draftVersion = RecipeService.draftVersion(draft);
       });
     } catch (_) {
-      if (mounted) widget.onShowToast?.call('Draf belum dapat dimuat.');
+      if (mounted) widget.onShowToast?.call('Draf belum dapat dimuat.', error: true);
     }
   }
 
@@ -169,7 +169,7 @@ class _UnggahResepScreenState extends State<UnggahResepScreen> {
       return;
     }
     if (saved.result.ok) _draftVersion = saved.revision;
-    widget.onShowToast?.call(saved.result.message);
+    widget.onShowToast?.call(saved.result.message, error: !saved.result.ok);
   }
 
   Future<void> _pickHeroPhoto() async {
@@ -185,7 +185,7 @@ class _UnggahResepScreenState extends State<UnggahResepScreen> {
     final source = await _showImageSourceSheet();
     if (source == null) return;
     if (_subPhotos.length >= 2) {
-      widget.onShowToast?.call('Maksimal 2 foto pendamping.');
+      widget.onShowToast?.call('Maksimal 2 foto pendamping.', error: true);
       return;
     }
     final file = await StorageService.pickImage(source: source);
@@ -267,8 +267,9 @@ class _UnggahResepScreenState extends State<UnggahResepScreen> {
   Future<void> _addIngredientDialog([Ingredient? ingredient]) async {
     if (ingredient == null &&
         _ingredients.length >= RecipeService.maxRecipeRows) {
-      widget.onShowToast
-          ?.call('Maksimal ${RecipeService.maxRecipeRows} bahan per resep.');
+      widget.onShowToast?.call(
+          'Maksimal ${RecipeService.maxRecipeRows} bahan per resep.',
+          error: true);
       return;
     }
     var name = ingredient?.name ?? '';
@@ -308,7 +309,7 @@ class _UnggahResepScreenState extends State<UnggahResepScreen> {
           ElevatedButton(
             onPressed: () {
               if (name.trim().isEmpty) {
-                widget.onShowToast?.call('Mohon isi nama bahan terlebih dahulu.');
+                widget.onShowToast?.call('Mohon isi nama bahan terlebih dahulu.', error: true);
                 return;
               }
               setState(() {
@@ -336,8 +337,9 @@ class _UnggahResepScreenState extends State<UnggahResepScreen> {
 
   Future<void> _addStepDialog([CookingStep? step]) async {
     if (step == null && _steps.length >= RecipeService.maxRecipeRows) {
-      widget.onShowToast
-          ?.call('Maksimal ${RecipeService.maxRecipeRows} langkah per resep.');
+      widget.onShowToast?.call(
+          'Maksimal ${RecipeService.maxRecipeRows} langkah per resep.',
+          error: true);
       return;
     }
     var title = step?.title ?? '';
@@ -377,8 +379,8 @@ class _UnggahResepScreenState extends State<UnggahResepScreen> {
           ElevatedButton(
             onPressed: () {
               if (description.trim().isEmpty && title.trim().isEmpty) {
-                widget.onShowToast
-                    ?.call('Mohon isi judul atau instruksi langkah.');
+                widget.onShowToast?.call('Mohon isi judul atau instruksi langkah.',
+                    error: true);
                 return;
               }
               setState(() {
@@ -410,16 +412,16 @@ class _UnggahResepScreenState extends State<UnggahResepScreen> {
 
   Future<void> _handlePublish() async {
     if (_titleController.text.trim().isEmpty) {
-      widget.onShowToast?.call('Mohon isi nama resep terlebih dahulu');
+      widget.onShowToast?.call('Mohon isi nama resep terlebih dahulu', error: true);
       return;
     }
     if (_titleController.text.trim().length > 60) {
-      widget.onShowToast?.call('Nama resep maksimal 60 karakter.');
+      widget.onShowToast?.call('Nama resep maksimal 60 karakter.', error: true);
       return;
     }
     if (_ingredients.length > RecipeService.maxRecipeRows ||
         _steps.length > RecipeService.maxRecipeRows) {
-      widget.onShowToast?.call('Maksimal ${RecipeService.maxRecipeRows} bahan dan langkah per resep.');
+      widget.onShowToast?.call('Maksimal ${RecipeService.maxRecipeRows} bahan dan langkah per resep.', error: true);
       return;
     }
     if (_selectedCategory.isEmpty || _timeController.text.trim().isEmpty ||
@@ -427,16 +429,17 @@ class _UnggahResepScreenState extends State<UnggahResepScreen> {
         (_difficulty == null && widget.recipe == null) ||
         _ingredients.isEmpty || _steps.isEmpty || _heroPhoto.isEmpty) {
       widget.onShowToast?.call(
-          'Lengkapi kategori, waktu, porsi, tingkat kesulitan, bahan, langkah, dan foto resep.');
+          'Lengkapi kategori, waktu, porsi, tingkat kesulitan, bahan, langkah, dan foto resep.',
+          error: true);
       return;
     }
     if (widget.userId == null) {
-      widget.onShowToast
-          ?.call('Masuk akun terlebih dahulu untuk menerbitkan resep.');
+      widget.onShowToast?.call('Masuk akun terlebih dahulu untuk menerbitkan resep.',
+          error: true);
       return;
     }
     if (!RecipeService.isReady) {
-      widget.onShowToast?.call(FirebaseService.humanError);
+      widget.onShowToast?.call(FirebaseService.humanError, error: true);
       return;
     }
     if (_isPublishing) return;
@@ -463,6 +466,7 @@ class _UnggahResepScreenState extends State<UnggahResepScreen> {
       setState(() => _isPublishing = false);
       widget.onShowToast?.call(
         '${e.message} Resep belum disimpan. File yang sudah terunggah tetap di Supabase dan tidak dihapus.',
+        error: true,
       );
       return;
     }
@@ -521,6 +525,7 @@ class _UnggahResepScreenState extends State<UnggahResepScreen> {
       widget.onShowToast?.call(
         'Resep gagal disimpan ke Firestore. ${res.message} '
         'File yang sudah terunggah tetap di Supabase dan tidak dihapus. Silakan coba simpan lagi.',
+        error: true,
       );
     }
   }

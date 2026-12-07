@@ -7,7 +7,7 @@ class LoginScreen extends StatefulWidget {
   final ValueChanged<AppUser> onLoginSuccess;
   final VoidCallback onNavigateToRegister;
   final VoidCallback? onBackToGuest;
-  final ValueChanged<String>? onShowToast;
+  final ToastCallback? onShowToast;
 
   const LoginScreen({
     super.key,
@@ -36,11 +36,11 @@ class _LoginScreenState extends State<LoginScreen> {
 
   Future<void> _submit() async {
     if (_emailCtrl.text.trim().isEmpty) {
-      widget.onShowToast?.call('Silakan masukkan email Anda.');
+      widget.onShowToast?.call('Silakan masukkan email Anda.', error: true);
       return;
     }
     if (_passCtrl.text.isEmpty) {
-      widget.onShowToast?.call('Silakan masukkan kata sandi.');
+      widget.onShowToast?.call('Silakan masukkan kata sandi.', error: true);
       return;
     }
     if (_loading) return;
@@ -59,6 +59,7 @@ class _LoginScreenState extends State<LoginScreen> {
     } else {
       widget.onShowToast?.call(
         res.message.isEmpty ? 'Login gagal. Coba lagi.' : res.message,
+        error: true,
       );
     }
   }
@@ -77,6 +78,7 @@ class _LoginScreenState extends State<LoginScreen> {
     } else {
       widget.onShowToast?.call(
         res.message.isEmpty ? 'Login Google gagal. Coba lagi.' : res.message,
+        error: true,
       );
     }
   }
@@ -85,7 +87,8 @@ class _LoginScreenState extends State<LoginScreen> {
     if (_loading) return;
     final email = _emailCtrl.text.trim();
     if (email.isEmpty || !email.contains('@')) {
-      widget.onShowToast?.call('Masukkan email yang valid terlebih dahulu.');
+      widget.onShowToast?.call('Masukkan email yang valid terlebih dahulu.',
+          error: true);
       return;
     }
     setState(() => _loading = true);
@@ -94,6 +97,7 @@ class _LoginScreenState extends State<LoginScreen> {
     setState(() => _loading = false);
     widget.onShowToast?.call(
       res.message.isEmpty ? 'Gagal mengirim email pemulihan.' : res.message,
+      error: !res.ok,
     );
   }
 
@@ -353,7 +357,7 @@ class RegisterScreen extends StatefulWidget {
   final ValueChanged<AppUser> onRegisterSuccess;
   final VoidCallback onNavigateToLogin;
   final VoidCallback? onBackToGuest;
-  final ValueChanged<String>? onShowToast;
+  final ToastCallback? onShowToast;
 
   const RegisterScreen({
     super.key,
@@ -388,23 +392,23 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
   Future<void> _submit() async {
     if (_nameCtrl.text.trim().isEmpty) {
-      widget.onShowToast?.call('Mohon masukkan nama lengkap Anda.');
+      widget.onShowToast?.call('Mohon masukkan nama lengkap Anda.', error: true);
       return;
     }
     if (_emailCtrl.text.trim().isEmpty || !_emailCtrl.text.contains('@')) {
-      widget.onShowToast?.call('Mohon masukkan email yang valid.');
+      widget.onShowToast?.call('Mohon masukkan email yang valid.', error: true);
       return;
     }
     if (_passCtrl.text.length < 6) {
-      widget.onShowToast?.call('Kata sandi minimal 6 karakter.');
+      widget.onShowToast?.call('Kata sandi minimal 6 karakter.', error: true);
       return;
     }
     if (_passCtrl.text != _confirmPassCtrl.text) {
-      widget.onShowToast?.call('Konfirmasi kata sandi belum sesuai.');
+      widget.onShowToast?.call('Konfirmasi kata sandi belum sesuai.', error: true);
       return;
     }
     if (!_agree) {
-      widget.onShowToast?.call('Silakan setujui syarat & ketentuan.');
+      widget.onShowToast?.call('Silakan setujui syarat & ketentuan.', error: true);
       return;
     }
     if (_loading) return;
@@ -424,6 +428,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     } else {
       widget.onShowToast?.call(
         res.message.isEmpty ? 'Registrasi gagal. Coba lagi.' : res.message,
+        error: true,
       );
     }
   }

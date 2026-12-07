@@ -19,7 +19,7 @@ void main() {
         body: LoginScreen(
           onLoginSuccess: (_) {},
           onNavigateToRegister: () {},
-          onShowToast: (text) => message = text,
+          onShowToast: (text, {bool error = false}) => message = text,
         ),
       ),
     ));

@@ -57,6 +57,9 @@ class _DapurKitaAppState extends State<DapurKitaApp> {
       themeMode: _darkMode ? ThemeMode.dark : ThemeMode.light,
       theme: AppTheme.lightTheme(),
       darkTheme: AppTheme.darkTheme(),
+      // MaterialApp sendiri mem-fade ThemeData; atur durasi/kurvanya saja.
+      themeAnimationDuration: const Duration(milliseconds: 300),
+      themeAnimationCurve: Curves.easeInOut,
       home: MainNavigationScreen(
         darkMode: _darkMode,
         onToggleDarkMode: _toggleDarkMode,

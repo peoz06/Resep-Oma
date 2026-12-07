@@ -8,7 +8,7 @@ import 'app_cached_image.dart';
 class RecipeDetailSheet extends StatefulWidget {
   final Recipe recipe;
   final Future<bool?> Function() onToggleFavorite;
-  final ValueChanged<String>? onShowToast;
+  final ToastCallback? onShowToast;
   final String? currentUserId;
   final String? currentUserName;
   final VoidCallback? onRecipeChanged;
@@ -27,7 +27,7 @@ class RecipeDetailSheet extends StatefulWidget {
     BuildContext context, {
     required Recipe recipe,
     required Future<bool?> Function() onToggleFavorite,
-    ValueChanged<String>? onShowToast,
+    ToastCallback? onShowToast,
     String? currentUserId,
     String? currentUserName,
     VoidCallback? onRecipeChanged,
@@ -74,7 +74,7 @@ class _RecipeDetailSheetState extends State<RecipeDetailSheet> {
   Future<void> _toggleLike() async {
     final uid = widget.currentUserId;
     if (uid == null) {
-      widget.onShowToast?.call('Masuk akun untuk menyukai resep.');
+      widget.onShowToast?.call('Masuk akun untuk menyukai resep.', error: true);
       return;
     }
     if (_working) return;
@@ -86,7 +86,8 @@ class _RecipeDetailSheetState extends State<RecipeDetailSheet> {
       if (liked != null) widget.recipe.isLiked = liked;
     });
     if (liked == null) {
-      widget.onShowToast?.call('Gagal memperbarui suka. Periksa koneksi.');
+      widget.onShowToast?.call('Gagal memperbarui suka. Periksa koneksi.',
+          error: true);
     } else {
       widget.onRecipeChanged?.call();
     }
@@ -95,7 +96,7 @@ class _RecipeDetailSheetState extends State<RecipeDetailSheet> {
   Future<void> _markRecook() async {
     final uid = widget.currentUserId;
     if (uid == null) {
-      widget.onShowToast?.call('Masuk akun untuk menandai recook.');
+      widget.onShowToast?.call('Masuk akun untuk menandai recook.', error: true);
       return;
     }
     if (_working) return;
@@ -106,13 +107,13 @@ class _RecipeDetailSheetState extends State<RecipeDetailSheet> {
     if (result.ok) {
       widget.onRecipeChanged?.call();
     }
-    widget.onShowToast?.call(result.message);
+    widget.onShowToast?.call(result.message, error: !result.ok);
   }
 
   Future<void> _toggleFollow() async {
     final uid = widget.currentUserId;
     if (uid == null) {
-      widget.onShowToast?.call('Masuk akun untuk mengikuti koki.');
+      widget.onShowToast?.call('Masuk akun untuk mengikuti koki.', error: true);
       return;
     }
     if (_working) return;
@@ -123,14 +124,18 @@ class _RecipeDetailSheetState extends State<RecipeDetailSheet> {
       _working = false;
       if (following != null) _following = following;
     });
-    widget.onShowToast?.call(following == null
-        ? 'Gagal memperbarui daftar koki yang diikuti.'
-        : following ? 'Koki diikuti.' : 'Berhenti mengikuti koki.');
+    widget.onShowToast?.call(
+        following == null
+            ? 'Gagal memperbarui daftar koki yang diikuti.'
+            : following
+                ? 'Koki diikuti.'
+                : 'Berhenti mengikuti koki.',
+        error: following == null);
   }
 
   Future<void> _writeReview() async {
     if (widget.currentUserId == null) {
-      widget.onShowToast?.call('Masuk akun untuk menulis ulasan.');
+      widget.onShowToast?.call('Masuk akun untuk menulis ulasan.', error: true);
       return;
     }
     var reviewText = '';
@@ -171,7 +176,7 @@ class _RecipeDetailSheetState extends State<RecipeDetailSheet> {
       text: input.$1, rating: input.$2,
     );
     if (!mounted) return;
-    widget.onShowToast?.call(result.message);
+    widget.onShowToast?.call(result.message, error: !result.ok);
     if (result.ok) setState(() => _comments = RecipeService.fetchComments(widget.recipe.id));
   }
 
@@ -223,13 +228,14 @@ class _RecipeDetailSheetState extends State<RecipeDetailSheet> {
                       if (_submittingReport) return;
                       final trimmedReason = reason.trim();
                       if (trimmedReason.isEmpty) {
-                        widget.onShowToast?.call('Mohon isi alasan laporan.');
+                        widget.onShowToast?.call('Mohon isi alasan laporan.', error: true);
                         return;
                       }
                       if (widget.currentUserId == null) {
                         Navigator.pop(dialogContext);
                         widget.onShowToast?.call(
-                            'Masuk akun terlebih dahulu untuk melaporkan resep.');
+                            'Masuk akun terlebih dahulu untuk melaporkan resep.',
+                            error: true);
                         return;
                       }
                       setState(() => _submittingReport = true);
@@ -240,6 +246,7 @@ class _RecipeDetailSheetState extends State<RecipeDetailSheet> {
                         if (dialogContext.mounted) Navigator.pop(dialogContext);
                         widget.onShowToast?.call(
                           'Laporan hanya tersedia saat terhubung ke database. Silakan coba lagi.',
+                          error: true,
                         );
                         return;
                       }
@@ -260,6 +267,7 @@ class _RecipeDetailSheetState extends State<RecipeDetailSheet> {
                         res.message.isEmpty
                             ? 'Gagal mengirim laporan.'
                             : res.message,
+                        error: !res.ok,
                       );
                     },
               style: ElevatedButton.styleFrom(
@@ -298,7 +306,9 @@ class _RecipeDetailSheetState extends State<RecipeDetailSheet> {
             color: colors.surface,
             borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
           ),
-          child: Column(
+          child: ListView(
+            controller: scrollController,
+            padding: EdgeInsets.zero,
             children: [
               // Dark Hero Platter Section
               Container(
@@ -368,13 +378,20 @@ class _RecipeDetailSheetState extends State<RecipeDetailSheet> {
                                   setState(() => recipe.isFavorite = favorite);
                                 }
                               },
-                              icon: Icon(
-                                recipe.isFavorite
-                                    ? Icons.favorite
-                                    : Icons.favorite_border,
-                                color: recipe.isFavorite
-                                    ? const Color(0xFFFF4D6D)
-                                    : Colors.white,
+                              icon: AnimatedSwitcher(
+                                duration: context.motionFast,
+                                transitionBuilder: (child, animation) =>
+                                    ScaleTransition(
+                                        scale: animation, child: child),
+                                child: Icon(
+                                  recipe.isFavorite
+                                      ? Icons.favorite
+                                      : Icons.favorite_border,
+                                  key: ValueKey(recipe.isFavorite),
+                                  color: recipe.isFavorite
+                                      ? const Color(0xFFFF4D6D)
+                                      : Colors.white,
+                                ),
                               ),
                               tooltip: 'Simpan ke favorit',
                               style: IconButton.styleFrom(
@@ -485,11 +502,12 @@ class _RecipeDetailSheetState extends State<RecipeDetailSheet> {
                 ),
               ),
 
-              // Scrollable Body (Ingredients & Steps)
-              Expanded(
-                child: ListView(
-                  controller: scrollController,
-                  padding: const EdgeInsets.all(20),
+              // Body ikut scroll bersama hero agar sheet tetap utuh saat
+              // ditarik ke ukuran minimum.
+              Padding(
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     // Description
                     Text(
@@ -806,7 +824,8 @@ class _RecipeDetailSheetState extends State<RecipeDetailSheet> {
                                       final result = await RecipeService.deleteComment(
                                           widget.recipe.id, item['id'] as String);
                                       if (!mounted) return;
-                                      widget.onShowToast?.call(result.message);
+                                      widget.onShowToast?.call(result.message,
+                                          error: !result.ok);
                                       if (result.ok) {
                                         setState(() => _comments =
                                             RecipeService.fetchComments(widget.recipe.id));

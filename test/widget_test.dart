@@ -7,7 +7,9 @@ import 'package:flutter/material.dart';
 
 import 'package:dapurkita/main.dart';
 import 'package:dapurkita/screens/beranda_screen.dart';
+import 'package:dapurkita/screens/eksplor_screen.dart';
 import 'package:dapurkita/screens/main_navigation_screen.dart';
+import 'package:dapurkita/theme/app_theme.dart';
 
 void main() {
   /// Majukan jam fake hingga bootstrap (inisialisasi Firebase + muat resep)
@@ -90,5 +92,78 @@ void main() {
     await tester.tap(find.text('Favorit').last);
     await tester.pumpAndSettle();
     expect(find.text('0 Resep Ditampilkan'), findsOneWidget);
+  });
+
+  testWidgets('Ganti mode gelap dianimasikan, bukan berganti seketika',
+      (tester) async {
+    await tester.pumpWidget(const DapurKitaApp());
+    await bootstrap(tester);
+
+    Color surface() =>
+        Theme.of(tester.element(find.byType(MainNavigationScreen)))
+            .colorScheme
+            .surface;
+    Color platter() => tester
+        .element(find.byType(MainNavigationScreen))
+        .palette
+        .platterSurface;
+    final before = surface();
+    expect(before, isNot(AppColors.darkSurface));
+
+    tester
+        .widget<MainNavigationScreen>(find.byType(MainNavigationScreen))
+        .onToggleDarkMode(true);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 150));
+
+    final middle = surface();
+    expect(middle, isNot(before), reason: 'warna sudah harus bergerak');
+    expect(middle, isNot(AppColors.darkSurface),
+        reason: 'belum boleh langsung berubah total');
+    // Warna turunan (platter/badge) harus ikut diinterpolasi, bukan patah.
+    expect(platter(), isNot(AppPalette.light.platterSurface));
+    expect(platter(), isNot(AppPalette.dark.platterSurface));
+
+    await tester.pumpAndSettle();
+    expect(surface(), AppColors.darkSurface);
+    expect(platter(), AppPalette.dark.platterSurface);
+  });
+
+  testWidgets('Isi pencarian Eksplor tetap ada setelah berpindah tab',
+      (tester) async {
+    // Lebar 600 menghindari shell desktop 430 dp yang membuat font uji bawaan
+    // (tiap glif selebar em) meluber di baris judul.
+    tester.view.physicalSize = const Size(600, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(const DapurKitaApp());
+    await bootstrap(tester);
+
+    await tester.tap(find.text('Eksplor').last);
+    await tester.pumpAndSettle();
+    final search = find
+        .descendant(
+            of: find.byType(EksplorScreen), matching: find.byType(TextField))
+        .first;
+    await tester.enterText(search, 'ayam');
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Beranda').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Eksplor').last);
+    await tester.pumpAndSettle();
+
+    expect(
+      tester
+          .widget<TextField>(find
+              .descendant(
+                  of: find.byType(EksplorScreen),
+                  matching: find.byType(TextField))
+              .first)
+          .controller
+          ?.text,
+      'ayam',
+    );
   });
 }

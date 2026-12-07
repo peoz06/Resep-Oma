@@ -55,6 +55,10 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
   // User Mode Index: 0: Beranda, 1: Eksplor, 2: Unggah, 3: Favorit, 4: Profil
   int _userNavIndex = 0;
 
+  /// Tab yang sudah pernah dibuka. Tab lain belum dibangun agar tidak memicu
+  /// query tambahan saat aplikasi mulai.
+  final Set<int> _visitedTabs = {0};
+
   // Auth Mode: 'login' or 'register'
   String _authScreen = 'login';
 
@@ -75,6 +79,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
   Set<String> _likedIds = {};
   final _favoriteWrites = <(String, String)>{};
   String? _toastMessage;
+  bool _toastIsError = false;
   bool _offlineMode = false;
   String? _recipesError;
   StreamSubscription<AppUser?>? _profileSubscription;
@@ -102,7 +107,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
         _applyUser(restored.user!);
         _watchCurrentUser();
       } else if (hadSession) {
-        _showToast(restored.message);
+        _showToast(restored.message, error: true);
       }
     }
 
@@ -221,7 +226,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
         _loadingRecipes = false;
         _recipesError = RecipeService.errorMessage(_unwrapError(e));
       });
-      _showToast(_recipesError!);
+      _showToast(_recipesError!, error: true);
     }
     if (isCurrent() && _showsPersonalRecipes) await _loadPersonalRecipes();
   }
@@ -271,7 +276,9 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
         _recipes.addAll(incoming.map(_withRecipeActivity));
       });
     } catch (e) {
-      if (isCurrent()) _showToast(RecipeService.errorMessage(_unwrapError(e)));
+      if (isCurrent()) {
+        _showToast(RecipeService.errorMessage(_unwrapError(e)), error: true);
+      }
     } finally {
       if (isCurrent()) setState(() => _loadingMoreRecipes = false);
     }
@@ -286,6 +293,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     setState(() {
       _currentMode = AppMode.user;
       _userNavIndex = index;
+      _visitedTabs.add(index);
       _personalRecipes = [];
       _nextPersonalDoc = null;
       _personalRecipesError = null;
@@ -412,8 +420,11 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     }
   }
 
-  void _showToast(String msg) {
-    setState(() => _toastMessage = msg);
+  void _showToast(String msg, {bool error = false}) {
+    setState(() {
+      _toastMessage = msg;
+      _toastIsError = error;
+    });
     Future.delayed(const Duration(milliseconds: 2800), () {
       if (mounted && _toastMessage == msg) {
         setState(() => _toastMessage = null);
@@ -429,6 +440,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
       setState(() {
         _currentMode = AppMode.user;
         _userNavIndex = 2;
+        _visitedTabs.add(2);
       });
     }
   }
@@ -542,6 +554,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
 
       if (_pendingUploadAfterLogin) {
         _userNavIndex = 2; // Langsung diarahkan ke Unggah Resep!
+        _visitedTabs.add(2);
         _pendingUploadAfterLogin = false;
         _showToast('Berhasil masuk! Silakan mulai membuat resep kreasi Anda.');
       } else {
@@ -638,7 +651,8 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     if (!mounted || _loggingOut || uid != _currentUserId) return null;
 
     if (newState == null) {
-      _showToast('Gagal memperbarui favorit. Periksa koneksi internet Anda.');
+      _showToast('Gagal memperbarui favorit. Periksa koneksi internet Anda.',
+          error: true);
       return null;
     }
 
@@ -769,6 +783,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
           userEmail: _currentUserEmail,
           userAvatar: _currentUserAvatar,
           onEditProfile: () => _openUserTab(4),
+          onExitAdmin: () => _openUserTab(0),
           darkMode: widget.darkMode,
           onToggleDarkMode: widget.onToggleDarkMode,
           onLogoutAdmin: _confirmLogout,
@@ -776,132 +791,32 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
         );
       }
     } else {
-      switch (_userNavIndex) {
-        case 0:
-          currentScreenWidget = BerandaScreen(
-            recipes: _recipes,
-            userName: _currentUserName,
-            userId: _currentUserId,
-            userAvatar: _currentUserAvatar,
-            onOpenProfile: () => _openUserTab(4),
-            onSelectRecipe: _selectRecipe,
-            onToggleFavorite: _toggleFavorite,
-            onNavigateToExplore: () => _openUserTab(1),
-          );
-          break;
-        case 1:
-          currentScreenWidget = EksplorScreen(
-            recipes: _recipes,
-            userId: _currentUserId,
-            userAvatar: _currentUserAvatar,
-            onOpenProfile: () => _openUserTab(4),
-            onSelectRecipe: _selectRecipe,
-            onToggleFavorite: _toggleFavorite,
-            onShowToast: _showToast,
-            onLoadMore: _recipePage?.next == null ? null : _loadMoreRecipes,
-            loadingMore: _loadingMoreRecipes,
-          );
-          break;
-        case 2:
-          currentScreenWidget = UnggahResepScreen(
-            key: ValueKey(_editingRecipe?.id),
-            recipe: _editingRecipe,
-            onPublishRecipe: _publishRecipe,
-            userId: _currentUserId,
-            userAvatar: _currentUserAvatar,
-            onOpenProfile: () => _openUserTab(4),
-            onShowToast: _showToast,
-          );
-          break;
-        case 3:
-          currentScreenWidget = FavoritScreen(
-            recipes: _personalRecipes,
-            userId: _currentUserId,
-            userAvatar: _currentUserAvatar,
-            onOpenProfile: () => _openUserTab(4),
-            onSelectRecipe: _selectRecipe,
-            onToggleFavorite: _toggleFavorite,
-            onShowToast: _showToast,
-            onLoadMore: _nextPersonalDoc == null
-                ? null
-                : () => _loadPersonalRecipes(more: true),
-            loadingMore: _loadingMorePersonal,
-          );
-          break;
-        case 4:
-        default:
-          currentScreenWidget = ProfilScreen(
-            recipes: _personalRecipes,
-            isLoggedIn: _isLoggedIn,
-            isAdmin: _currentUserRole == 'admin',
-            userId: _currentUserId,
-            userName: _currentUserName,
-            userEmail: _currentUserEmail,
-            userAvatar: _currentUserAvatar,
-            darkMode: widget.darkMode,
-            onToggleDarkMode: widget.onToggleDarkMode,
-            onSelectRecipe: _selectRecipe,
-            onDeleteRecipe: _deleteRecipe,
-            onLoadMore: _nextPersonalDoc == null
-                ? null
-                : () => _loadPersonalRecipes(more: true),
-            loadingMore: _loadingMorePersonal,
-            onEditRecipe: (recipe) {
-              if (!_isLoggedIn || !recipe.isMyRecipe || _offlineMode) {
-                _showToast(
-                    'Hanya resep milik Anda di database yang bisa diedit.');
-                return;
-              }
-              setState(() {
-                _editingRecipe = recipe;
-                _userNavIndex = 2;
-              });
-            },
-            onNavigateToUpload: _onTapUpload,
-            onNavigateToFavorites: () => _openUserTab(3),
-            onNavigateToAdmin: () {
-              if (_currentUserRole != 'admin') {
-                _showToast('Halaman admin hanya untuk akun dengan role Admin.');
-                return;
-              }
-              setState(() {
-                _currentMode = AppMode.admin;
-                _adminNavIndex = 0;
-              });
-              _loadRecipes();
-            },
-            onLogout: _confirmLogout,
-            onUpdateProfile: (name, email, updated) {
-              setState(() {
-                if (updated != null) _applyUser(updated);
-                _currentUserName = name;
-                _currentUserEmail = email;
-              });
-            },
-            onLogin: () => setState(() {
-              _pendingUploadAfterLogin = false;
-              _currentMode = AppMode.auth;
-              _authScreen = 'login';
-            }),
-            onShowToast: _showToast,
-          );
-          break;
-      }
-    }
-
-    if (_showsPersonalRecipes) {
+      // IndexedStack menjaga state tiap tab: ketikan pencarian, posisi scroll,
+      // dan isi form Unggah tidak hilang saat berpindah tab. Pembungkus Column
+      // selalu ada agar IndexedStack tidak dibongkar-pasang saat ganti tab.
       currentScreenWidget = Column(
         children: [
-          if (_loadingPersonalRecipes) const LinearProgressIndicator(),
-          if (_personalRecipesError case final error?)
+          if (_showsPersonalRecipes && _loadingPersonalRecipes)
+            const LinearProgressIndicator(),
+          if (_showsPersonalRecipes && _personalRecipesError != null)
             ListTile(
-              title: Text(error),
+              title: Text(_personalRecipesError!),
               trailing: TextButton(
                 onPressed: _loadPersonalRecipes,
                 child: const Text('Coba lagi'),
               ),
             ),
-          Expanded(child: currentScreenWidget),
+          Expanded(
+            child: IndexedStack(
+              index: _userNavIndex,
+              children: [
+                for (var i = 0; i < 5; i++)
+                  _visitedTabs.contains(i)
+                      ? _buildUserTab(i)
+                      : const SizedBox.shrink(),
+              ],
+            ),
+          ),
         ],
       );
     }
@@ -943,49 +858,70 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
           ),
 
           // Floating Toast
-          if (_toastMessage != null)
-            Positioned(
-              bottom: 24,
-              left: 20,
-              right: 20,
-              child: IgnorePointer(
-                child: Center(
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 18, vertical: 10),
-                    decoration: BoxDecoration(
-                      color: AppColors.inverseSurface,
-                      borderRadius: BorderRadius.circular(24),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.2),
-                          blurRadius: 14,
-                          offset: const Offset(0, 4),
-                        ),
-                      ],
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(Icons.check_circle,
-                            color: AppColors.primaryFixedDim, size: 18),
-                        const SizedBox(width: 8),
-                        Flexible(
-                          child: Text(
-                            _toastMessage!,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
+          Positioned(
+            bottom: 24,
+            left: 20,
+            right: 20,
+            child: IgnorePointer(
+              child: AnimatedSwitcher(
+                duration: context.motionSlow,
+                transitionBuilder: (child, animation) => FadeTransition(
+                  opacity: animation,
+                  child: SlideTransition(
+                    position: Tween<Offset>(
+                            begin: const Offset(0, 0.3), end: Offset.zero)
+                        .animate(animation),
+                    child: child,
                   ),
                 ),
+                child: _toastMessage == null
+                    ? const SizedBox.shrink()
+                    : Center(
+                        child: Container(
+                          key: ValueKey(_toastMessage),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 18, vertical: 10),
+                          decoration: BoxDecoration(
+                            color: AppColors.inverseSurface,
+                            borderRadius: BorderRadius.circular(24),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withValues(alpha: 0.2),
+                                blurRadius: 14,
+                                offset: const Offset(0, 4),
+                              ),
+                            ],
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                _toastIsError
+                                    ? Icons.error_outline
+                                    : Icons.check_circle,
+                                color: _toastIsError
+                                    ? AppColors.darkError
+                                    : AppColors.primaryFixedDim,
+                                size: 18,
+                              ),
+                              const SizedBox(width: 8),
+                              Flexible(
+                                child: Text(
+                                  _toastMessage!,
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
               ),
             ),
+          ),
         ],
       ),
       bottomNavigationBar: _buildBottomNav(),
@@ -1018,6 +954,116 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
         ),
       ),
     );
+  }
+
+  Widget _buildUserTab(int index) {
+    switch (index) {
+      case 0:
+        return BerandaScreen(
+          recipes: _recipes,
+          userName: _currentUserName,
+          userId: _currentUserId,
+          userAvatar: _currentUserAvatar,
+          onOpenProfile: () => _openUserTab(4),
+          onSelectRecipe: _selectRecipe,
+          onToggleFavorite: _toggleFavorite,
+          onNavigateToExplore: () => _openUserTab(1),
+        );
+      case 1:
+        return EksplorScreen(
+          recipes: _recipes,
+          userId: _currentUserId,
+          userAvatar: _currentUserAvatar,
+          onOpenProfile: () => _openUserTab(4),
+          onSelectRecipe: _selectRecipe,
+          onToggleFavorite: _toggleFavorite,
+          onShowToast: _showToast,
+          onLoadMore: _recipePage?.next == null ? null : _loadMoreRecipes,
+          loadingMore: _loadingMoreRecipes,
+        );
+      case 2:
+        return UnggahResepScreen(
+          key: ValueKey(_editingRecipe?.id),
+          recipe: _editingRecipe,
+          onPublishRecipe: _publishRecipe,
+          userId: _currentUserId,
+          userAvatar: _currentUserAvatar,
+          onOpenProfile: () => _openUserTab(4),
+          onShowToast: _showToast,
+        );
+      case 3:
+        return FavoritScreen(
+          recipes: _personalRecipes,
+          userId: _currentUserId,
+          userAvatar: _currentUserAvatar,
+          onOpenProfile: () => _openUserTab(4),
+          onSelectRecipe: _selectRecipe,
+          onToggleFavorite: _toggleFavorite,
+          onShowToast: _showToast,
+          onLoadMore: _nextPersonalDoc == null
+              ? null
+              : () => _loadPersonalRecipes(more: true),
+          loadingMore: _loadingMorePersonal,
+        );
+      case 4:
+      default:
+        return ProfilScreen(
+          recipes: _personalRecipes,
+          isLoggedIn: _isLoggedIn,
+          isAdmin: _currentUserRole == 'admin',
+          userId: _currentUserId,
+          userName: _currentUserName,
+          userEmail: _currentUserEmail,
+          userAvatar: _currentUserAvatar,
+          darkMode: widget.darkMode,
+          onToggleDarkMode: widget.onToggleDarkMode,
+          onSelectRecipe: _selectRecipe,
+          onDeleteRecipe: _deleteRecipe,
+          onLoadMore: _nextPersonalDoc == null
+              ? null
+              : () => _loadPersonalRecipes(more: true),
+          loadingMore: _loadingMorePersonal,
+          onEditRecipe: (recipe) {
+            if (!_isLoggedIn || !recipe.isMyRecipe || _offlineMode) {
+              _showToast(
+                  'Hanya resep milik Anda di database yang bisa diedit.');
+              return;
+            }
+            setState(() {
+              _editingRecipe = recipe;
+              _userNavIndex = 2;
+              _visitedTabs.add(2);
+            });
+          },
+          onNavigateToUpload: _onTapUpload,
+          onNavigateToFavorites: () => _openUserTab(3),
+          onNavigateToAdmin: () {
+            if (_currentUserRole != 'admin') {
+              _showToast('Halaman admin hanya untuk akun dengan role Admin.');
+              return;
+            }
+            setState(() {
+              _currentMode = AppMode.admin;
+              _adminNavIndex = 0;
+            });
+            _loadRecipes();
+          },
+          onLogout: _confirmLogout,
+          onUpdateProfile: (name, email, updated) {
+            setState(() {
+              if (updated != null) _applyUser(updated);
+              _currentUserName = name;
+              _currentUserEmail = email;
+            });
+          },
+          onLogin: () => setState(() {
+            _pendingUploadAfterLogin = false;
+            _currentMode = AppMode.auth;
+            _authScreen = 'login';
+          }),
+          onShowToast: _showToast,
+        );
+    }
   }
 
   Widget? _buildBottomNav() {
@@ -1086,7 +1132,8 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                   label: 'Unggah resep',
                   child: GestureDetector(
                     onTap: _onTapUpload,
-                    child: Container(
+                    child: AnimatedContainer(
+                      duration: context.motionFast,
                       width: 44,
                       height: 44,
                       decoration: BoxDecoration(
@@ -1129,23 +1176,28 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
       onTap: () => _openUserTab(index),
       borderRadius: BorderRadius.circular(16),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
-              icon,
-              color: active ? colors.primary : colors.onSurfaceVariant,
-              size: 24,
+            AnimatedScale(
+              scale: active ? 1.12 : 1,
+              duration: context.motionFast,
+              child: Icon(
+                icon,
+                color: active ? colors.primary : colors.onSurfaceVariant,
+                size: 24,
+              ),
             ),
             const SizedBox(height: 2),
-            Text(
-              label,
+            AnimatedDefaultTextStyle(
+              duration: context.motionFast,
               style: TextStyle(
                 color: active ? colors.primary : colors.onSurfaceVariant,
                 fontSize: 10,
                 fontWeight: active ? FontWeight.bold : FontWeight.w500,
               ),
+              child: Text(label),
             ),
           ],
         ),

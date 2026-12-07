@@ -8,7 +8,7 @@ class EksplorScreen extends StatefulWidget {
   final List<Recipe> recipes;
   final ValueChanged<Recipe> onSelectRecipe;
   final ValueChanged<String> onToggleFavorite;
-  final ValueChanged<String>? onShowToast;
+  final ToastCallback? onShowToast;
   final VoidCallback? onLoadMore;
   final bool loadingMore;
   final String? userId;
@@ -547,19 +547,21 @@ class _EksplorScreenState extends State<EksplorScreen> {
     return InkWell(
       onTap: () => setState(() => _activeTab = id),
       borderRadius: BorderRadius.circular(20),
-      child: Container(
+      child: AnimatedContainer(
+        duration: context.motionFast,
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         decoration: BoxDecoration(
           color: active ? context.activeChipBg : colors.surfaceContainerHigh,
           borderRadius: BorderRadius.circular(20),
         ),
-        child: Text(
-          label,
+        child: AnimatedDefaultTextStyle(
+          duration: context.motionFast,
           style: TextStyle(
             color: active ? Colors.white : colors.onSurfaceVariant,
             fontWeight: FontWeight.w600,
             fontSize: 12,
           ),
+          child: Text(label),
         ),
       ),
     );
@@ -638,14 +640,20 @@ class _EksplorScreenState extends State<EksplorScreen> {
                           ? 'Hapus dari favorit'
                           : 'Simpan ke favorit',
                       onPressed: () => widget.onToggleFavorite(recipe.id),
-                      icon: Icon(
-                        recipe.isFavorite
-                            ? Icons.favorite
-                            : Icons.favorite_border,
-                        color: recipe.isFavorite
-                            ? const Color(0xFFFF4D6D)
-                            : Colors.white70,
-                        size: 20,
+                      icon: AnimatedSwitcher(
+                        duration: context.motionFast,
+                        transitionBuilder: (child, animation) =>
+                            ScaleTransition(scale: animation, child: child),
+                        child: Icon(
+                          recipe.isFavorite
+                              ? Icons.favorite
+                              : Icons.favorite_border,
+                          key: ValueKey(recipe.isFavorite),
+                          color: recipe.isFavorite
+                              ? const Color(0xFFFF4D6D)
+                              : Colors.white70,
+                          size: 20,
+                        ),
                       ),
                       style: IconButton.styleFrom(
                         backgroundColor: Colors.white12,

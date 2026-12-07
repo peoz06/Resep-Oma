@@ -13,7 +13,7 @@ class AdminRecipesScreen extends StatefulWidget {
   final ValueChanged<String>? onRecipeChanged;
   final VoidCallback? onLoadMore;
   final bool loadingMore;
-  final ValueChanged<String>? onShowToast;
+  final ToastCallback? onShowToast;
 
   const AdminRecipesScreen({
     super.key,
@@ -197,7 +197,7 @@ class _AdminRecipesScreenState extends State<AdminRecipesScreen> {
                                     final res = await RecipeService.resolveReport(rep['id'] as String);
                                     if (!mounted) return;
                                     if (context.mounted) Navigator.pop(context);
-                                    widget.onShowToast?.call(res.message);
+                                    widget.onShowToast?.call(res.message, error: !res.ok);
                                     if (res.ok) await _loadData();
                                   },
                                   child: const Text('Selesai'),
@@ -530,7 +530,8 @@ class _AdminRecipesScreenState extends State<AdminRecipesScreen> {
                                 widget.recipes.where((r) => r.id == item['id']);
                             if (matches.isEmpty) {
                               widget.onShowToast?.call(
-                                  'Resep tidak ada di halaman yang dimuat.');
+                                  'Resep tidak ada di halaman yang dimuat.',
+                                  error: true);
                               return;
                             }
                             widget.onSelectRecipe(matches.first);
@@ -548,7 +549,7 @@ class _AdminRecipesScreenState extends State<AdminRecipesScreen> {
                                     item['id'] as String,
                                     item['verified'] != true);
                             if (!mounted) return;
-                            widget.onShowToast?.call(result.message);
+                            widget.onShowToast?.call(result.message, error: !result.ok);
                             if (result.ok) {
                               widget.onRecipeChanged
                                   ?.call(item['id'] as String);
@@ -614,7 +615,7 @@ class _AdminRecipesScreenState extends State<AdminRecipesScreen> {
 }
 
 class AdminUsersScreen extends StatefulWidget {
-  final ValueChanged<String>? onShowToast;
+  final ToastCallback? onShowToast;
 
   const AdminUsersScreen({super.key, this.onShowToast});
 
@@ -642,6 +643,7 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
     if (!RecipeService.isReady) {
       widget.onShowToast?.call(
         'Database pengguna tidak tersedia. Jalankan `flutterfire configure` terlebih dahulu.',
+        error: true,
       );
       return;
     }
@@ -717,8 +719,8 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
                   : () async {
                       if (nameCtrl.text.trim().isEmpty ||
                           emailCtrl.text.trim().isEmpty) {
-                        widget.onShowToast
-                            ?.call('Mohon isi nama dan email pengguna.');
+                        widget.onShowToast?.call('Mohon isi nama dan email pengguna.',
+                            error: true);
                         return;
                       }
                       setDialogState(() => saving = true);
@@ -732,6 +734,7 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
                         res.message.isEmpty
                             ? 'Gagal menambahkan pengguna.'
                             : res.message,
+                        error: !res.ok,
                       );
                       if (res.ok) {
                         _loadUsers();
@@ -773,7 +776,8 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
     if (!mounted) return;
     if (res.ok) setState(() => user.status = 'Diblokir');
     widget.onShowToast?.call(
-        res.ok ? 'Pengguna diblokir. Profil tetap disimpan.' : res.message);
+        res.ok ? 'Pengguna diblokir. Profil tetap disimpan.' : res.message,
+        error: !res.ok);
   }
 
   @override
@@ -995,7 +999,7 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
                           ? 'Ditangguhkan'
                           : 'Aktif');
                     }
-                    widget.onShowToast?.call(result.message);
+                    widget.onShowToast?.call(result.message, error: !result.ok);
                   },
             style: OutlinedButton.styleFrom(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
@@ -1036,7 +1040,7 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
               }
               final result = await RecipeService.setUserRole(user.id, role);
               if (!mounted) return;
-              widget.onShowToast?.call(result.message);
+              widget.onShowToast?.call(result.message, error: !result.ok);
               if (result.ok) await _loadUsers();
             },
             itemBuilder: (_) => const [
@@ -1102,10 +1106,11 @@ class AdminSettingsScreen extends StatefulWidget {
   final String userEmail;
   final String? userAvatar;
   final VoidCallback onEditProfile;
+  final VoidCallback onExitAdmin;
   final bool darkMode;
   final ValueChanged<bool> onToggleDarkMode;
   final VoidCallback onLogoutAdmin;
-  final ValueChanged<String>? onShowToast;
+  final ToastCallback? onShowToast;
 
   const AdminSettingsScreen({
     super.key,
@@ -1113,6 +1118,7 @@ class AdminSettingsScreen extends StatefulWidget {
     required this.userEmail,
     this.userAvatar,
     required this.onEditProfile,
+    required this.onExitAdmin,
     required this.darkMode,
     required this.onToggleDarkMode,
     required this.onLogoutAdmin,
@@ -1239,9 +1245,24 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
         const SizedBox(height: 28),
 
         ElevatedButton.icon(
+          onPressed: widget.onExitAdmin,
+          icon: Icon(Icons.arrow_back, size: 18, color: colors.primary),
+          label: Text('Kembali ke Tampilan Pengguna',
+              style: TextStyle(
+                  color: colors.primary, fontWeight: FontWeight.bold)),
+          style: ElevatedButton.styleFrom(
+            backgroundColor: colors.surfaceContainerLowest,
+            padding: const EdgeInsets.symmetric(vertical: 14),
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+          ),
+        ),
+        const SizedBox(height: 10),
+
+        ElevatedButton.icon(
           onPressed: widget.onLogoutAdmin,
           icon: Icon(Icons.logout, size: 18, color: colors.error),
-          label: Text('Keluar dari Sesi Admin',
+          label: Text('Keluar Akun',
               style: TextStyle(
                   color: colors.error, fontWeight: FontWeight.bold)),
           style: ElevatedButton.styleFrom(

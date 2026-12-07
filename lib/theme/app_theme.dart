@@ -54,28 +54,103 @@ class AppColors {
 
 extension AppThemeContext on BuildContext {
   ColorScheme get colors => Theme.of(this).colorScheme;
-  bool get isDark => Theme.of(this).brightness == Brightness.dark;
+
+  /// Warna turunan tema; ikut diinterpolasi saat mode gelap berganti.
+  AppPalette get palette =>
+      Theme.of(this).extension<AppPalette>() ?? AppPalette.light;
 
   /// Warna kartu gelap bergaya piring (platter) yang tetap terpisah jelas di mode gelap.
-  Color get platterSurface =>
-      isDark ? AppColors.darkSurfaceContainer : AppColors.inverseSurface;
+  Color get platterSurface => palette.platterSurface;
 
   /// Latar & warna aksen untuk badge/chip bernuansa primary yang ramah mode gelap.
-  Color get primaryBadgeBg =>
-      isDark ? AppColors.primary.withValues(alpha: 0.25) : AppColors.primaryFixed;
-  Color get primaryBadgeFg =>
-      isDark ? AppColors.primaryFixedDim : AppColors.primary;
+  Color get primaryBadgeBg => palette.primaryBadgeBg;
+  Color get primaryBadgeFg => palette.primaryBadgeFg;
 
   /// Warna chip aktif (pill gelap pada light mode, primary kontras pada dark mode).
-  Color get activeChipBg =>
-      isDark ? AppColors.primaryContainer : AppColors.inverseSurface;
+  Color get activeChipBg => palette.activeChipBg;
+
+  /// Durasi animasi ringan. Nol bila pengguna mematikan animasi di setelan OS.
+  Duration get motionFast =>
+      MediaQuery.of(this).disableAnimations
+          ? Duration.zero
+          : const Duration(milliseconds: 160);
+  Duration get motionSlow =>
+      MediaQuery.of(this).disableAnimations
+          ? Duration.zero
+          : const Duration(milliseconds: 240);
 }
+
+/// Warna turunan tema di luar [ColorScheme] yang perlu ikut halus saat mode
+/// gelap diganti. Sebagai [ThemeExtension], [AnimatedTheme] me-lerp nilainya.
+class AppPalette extends ThemeExtension<AppPalette> {
+  const AppPalette({
+    required this.platterSurface,
+    required this.primaryBadgeBg,
+    required this.primaryBadgeFg,
+    required this.activeChipBg,
+  });
+
+  final Color platterSurface;
+  final Color primaryBadgeBg;
+  final Color primaryBadgeFg;
+  final Color activeChipBg;
+
+  static const light = AppPalette(
+    platterSurface: AppColors.inverseSurface,
+    primaryBadgeBg: AppColors.primaryFixed,
+    primaryBadgeFg: AppColors.primary,
+    activeChipBg: AppColors.inverseSurface,
+  );
+
+  static final dark = AppPalette(
+    platterSurface: AppColors.darkSurfaceContainer,
+    primaryBadgeBg: AppColors.primary.withValues(alpha: 0.25),
+    primaryBadgeFg: AppColors.primaryFixedDim,
+    activeChipBg: AppColors.primaryContainer,
+  );
+
+  @override
+  AppPalette copyWith({
+    Color? platterSurface,
+    Color? primaryBadgeBg,
+    Color? primaryBadgeFg,
+    Color? activeChipBg,
+  }) =>
+      AppPalette(
+        platterSurface: platterSurface ?? this.platterSurface,
+        primaryBadgeBg: primaryBadgeBg ?? this.primaryBadgeBg,
+        primaryBadgeFg: primaryBadgeFg ?? this.primaryBadgeFg,
+        activeChipBg: activeChipBg ?? this.activeChipBg,
+      );
+
+  @override
+  AppPalette lerp(covariant AppPalette? other, double t) => other == null
+      ? this
+      : AppPalette(
+          platterSurface:
+              Color.lerp(platterSurface, other.platterSurface, t) ??
+                  platterSurface,
+          primaryBadgeBg:
+              Color.lerp(primaryBadgeBg, other.primaryBadgeBg, t) ??
+                  primaryBadgeBg,
+          primaryBadgeFg:
+              Color.lerp(primaryBadgeFg, other.primaryBadgeFg, t) ??
+                  primaryBadgeFg,
+          activeChipBg:
+              Color.lerp(activeChipBg, other.activeChipBg, t) ?? activeChipBg,
+        );
+}
+
+/// Toast dengan tingkat keparahan: `error` memilih ikon dan warna peringatan
+/// alih-alih centang sukses.
+typedef ToastCallback = void Function(String message, {bool error});
 
 class AppTheme {
   static ThemeData lightTheme() {
     final base = ThemeData.light(useMaterial3: true);
     return base.copyWith(
       scaffoldBackgroundColor: AppColors.surface,
+      extensions: const [AppPalette.light],
       colorScheme: const ColorScheme(
         brightness: Brightness.light,
         primary: AppColors.primary,
@@ -190,6 +265,7 @@ class AppTheme {
     final base = ThemeData.dark(useMaterial3: true);
     return base.copyWith(
       scaffoldBackgroundColor: AppColors.darkSurface,
+      extensions: [AppPalette.dark],
       colorScheme: const ColorScheme(
         brightness: Brightness.dark,
         primary: AppColors.primaryContainer,

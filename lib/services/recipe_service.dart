@@ -767,6 +767,32 @@ class RecipeService {
     return query.orderBy('createdAt', descending: true).limit(30).snapshots();
   }
 
+  static Stream<QuerySnapshot<Map<String, dynamic>>>? _unreadStream;
+  static String? _unreadStreamUid;
+
+  /// Satu listener untuk penanda belum dibaca, dibagi ke semua header tab.
+  /// Broadcast: beberapa header berlangganan tanpa beberapa query Firestore.
+  /// Langganan ikut berhenti saat header terakhir dilepas.
+  static Stream<QuerySnapshot<Map<String, dynamic>>> watchUnreadNotifications(
+      String uid) {
+    final existing = _unreadStream;
+    if (_unreadStreamUid == uid && existing != null) return existing;
+    late final Stream<QuerySnapshot<Map<String, dynamic>>> stream;
+    stream = watchNotifications(uid, unreadOnly: true).asBroadcastStream(
+      onCancel: (subscription) {
+        subscription.cancel();
+        // Jangan hapus stream pengganti bila uid berganti saat masih berlangganan.
+        if (identical(_unreadStream, stream)) {
+          _unreadStream = null;
+          _unreadStreamUid = null;
+        }
+      },
+    );
+    _unreadStreamUid = uid;
+    _unreadStream = stream;
+    return stream;
+  }
+
   static Future<void> markNotificationRead(String id) =>
       _notifications.doc(id).update({'seen': true});
 
