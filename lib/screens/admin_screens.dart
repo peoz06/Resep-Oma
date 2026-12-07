@@ -526,11 +526,14 @@ class _AdminRecipesScreenState extends State<AdminRecipesScreen> {
                         IconButton(
                           tooltip: 'Lihat detail resep',
                           onPressed: () {
-                            final match = widget.recipes.firstWhere(
-                              (r) => r.id == item['id'],
-                              orElse: () => widget.recipes.first,
-                            );
-                            widget.onSelectRecipe(match);
+                            final matches =
+                                widget.recipes.where((r) => r.id == item['id']);
+                            if (matches.isEmpty) {
+                              widget.onShowToast?.call(
+                                  'Resep tidak ada di halaman yang dimuat.');
+                              return;
+                            }
+                            widget.onSelectRecipe(matches.first);
                           },
                           icon: Icon(Icons.visibility_outlined,
                               size: 20, color: colors.onSurfaceVariant),

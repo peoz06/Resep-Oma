@@ -130,11 +130,11 @@ class _UnggahResepScreenState extends State<UnggahResepScreen> {
     }
   }
 
-  Future<void> _saveDraft() async {
+  Future<void> _saveDraft({bool force = false}) async {
     final uid = widget.userId;
     if (uid == null || _isPublishing) return;
     setState(() => _isPublishing = true);
-    final (:result, :revision) = await RecipeService.saveDraft(uid, {
+    final saved = await RecipeService.saveDraft(uid, {
       'title': _titleController.text.trim(),
       'description': _descController.text.trim(),
       'category': _selectedCategory,
@@ -145,11 +145,31 @@ class _UnggahResepScreenState extends State<UnggahResepScreen> {
           {'name': item.name, 'amount': item.amount}).toList(),
       'steps': _steps.map((item) =>
           {'title': item.title, 'description': item.description}).toList(),
-    });
+    }, expectedVersion: _draftVersion, force: force);
     if (!mounted) return;
-    if (result.ok) _draftVersion = revision;
     setState(() => _isPublishing = false);
-    widget.onShowToast?.call(result.message);
+    if (saved.conflict) {
+      final overwrite = await showDialog<bool>(
+        context: context,
+        builder: (dialog) => AlertDialog(
+          title: const Text('Draf versi lebih baru'),
+          content: const Text(
+              'Draf di perangkat lain lebih baru. Timpa dengan isi di perangkat ini?'),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(dialog, false),
+                child: const Text('Batal')),
+            TextButton(
+                onPressed: () => Navigator.pop(dialog, true),
+                child: const Text('Timpa')),
+          ],
+        ),
+      );
+      if (overwrite == true && mounted) await _saveDraft(force: true);
+      return;
+    }
+    if (saved.result.ok) _draftVersion = saved.revision;
+    widget.onShowToast?.call(saved.result.message);
   }
 
   Future<void> _pickHeroPhoto() async {
@@ -164,15 +184,13 @@ class _UnggahResepScreenState extends State<UnggahResepScreen> {
   Future<void> _pickSubPhoto() async {
     final source = await _showImageSourceSheet();
     if (source == null) return;
+    if (_subPhotos.length >= 2) {
+      widget.onShowToast?.call('Maksimal 2 foto pendamping.');
+      return;
+    }
     final file = await StorageService.pickImage(source: source);
     if (file == null || !mounted) return;
-    setState(() {
-      if (_subPhotos.length >= 2) {
-        _subPhotos[0] = file.path;
-      } else {
-        _subPhotos = [..._subPhotos, file.path];
-      }
-    });
+    setState(() => _subPhotos = [..._subPhotos, file.path]);
     widget.onShowToast?.call('Foto pendamping resep diperbarui');
   }
 

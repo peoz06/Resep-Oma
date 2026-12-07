@@ -108,6 +108,9 @@ Periksa data/role dan aturan produksi sebelum merilis build Android baru.
    `role:admin,status:active`. Client tidak dapat menaikkan role sendiri.
 3. Periksa privasi dan field dokumen resep lama. Isi `createdAt` yang tidak ada
    dengan timestamp yang benar agar resep muncul di katalog berpaginasi.
+   Lakukan hal yang sama untuk `users` dan `reports` lama; keduanya kini
+   diurutkan `createdAt` menurun di panel admin, sehingga dokumen tanpa
+   `createdAt` tidak ikut tampil sampai di-backfill.
 4. Jalankan tes emulator dan uji aplikasi dua sesi di bawah.
 5. Untuk perubahan rules berikutnya, ganti **seluruh** rules live melalui Console
    setelah pengujian. Jangan sisakan match permisif lama. Agent tidak melakukan deploy.

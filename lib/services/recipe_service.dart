@@ -130,8 +130,10 @@ class RecipeService {
     T Function(DocumentSnapshot<Map<String, dynamic>>) decode,
     DocumentSnapshot<Map<String, dynamic>>? after,
   ) async {
-    // Urutkan menurut ID agar dokumen lama tanpa createdAt tetap terbaca.
-    var query = collection.orderBy(FieldPath.documentId).limit(_pageSize);
+    // Urutkan terbaru dulu agar laporan/akun mendesak ada di halaman pertama.
+    // shortcut: dokumen lama tanpa createdAt baru muncul setelah di-backfill.
+    var query =
+        collection.orderBy('createdAt', descending: true).limit(_pageSize);
     if (after != null) query = query.startAfterDocument(after);
     final snapshot = await query
         .get(const GetOptions(source: Source.server)).timeout(_readTimeout);
@@ -384,21 +386,36 @@ class RecipeService {
   static Object? draftVersion(Map<String, dynamic> data) =>
       data['revision'] ?? data['updatedAt'];
 
-  static Future<({ServiceResult result, String? revision})> saveDraft(
-    String uid, Map<String, dynamic> data,
-  ) async {
+  /// [expectedVersion] adalah versi draf yang dipegang perangkat ini.
+  /// Bila server sudah punya versi lain, simpan ditolak (`conflict: true`)
+  /// sampai pemanggil memaksa dengan [force].
+  static Future<({ServiceResult result, String? revision, bool conflict})> saveDraft(
+    String uid, Map<String, dynamic> data, {
+    Object? expectedVersion,
+    bool force = false,
+  }) async {
     // shortcut: satu draf teks per akun; buat daftar draf jika pengguna perlu beberapa.
-    if (!isReady) return (result: _notConfigured, revision: null);
+    if (!isReady) return (result: _notConfigured, revision: null, conflict: false);
     final title = data['title'];
     if (uid != AuthService.firebaseUser?.uid || !AuthService.hasRealSession ||
         title is! String || title.trim().isEmpty || title.trim().length > 60) {
       return (
         result: const ServiceResult(ok: false, message: 'Masukkan judul draf (maksimal 60 karakter).'),
         revision: null,
+        conflict: false,
       );
     }
     try {
-      // Membaca ulang setelah simpan bisa mengambil versi dari perangkat lain.
+      // Baca dulu agar draf perangkat lain tidak tertimpa tanpa konfirmasi.
+      final current = (await _readDoc(_drafts.doc(uid))).data();
+      if (!force && current != null && draftVersion(current) != expectedVersion) {
+        return (
+          result: const ServiceResult(
+              ok: false, message: 'Draf versi lebih baru ada di perangkat lain.'),
+          revision: null,
+          conflict: true,
+        );
+      }
       final revision = _drafts.doc().id;
       await _drafts.doc(uid).set({
         ...data, 'uid': uid, 'revision': revision, 'updatedAt': FieldValue.serverTimestamp(),
@@ -406,9 +423,11 @@ class RecipeService {
       return (
         result: const ServiceResult(ok: true, message: 'Draf tersimpan. Foto lokal tidak ikut tersimpan.'),
         revision: revision,
+        conflict: false,
       );
     } catch (e) {
-      return (result: ServiceResult(ok: false, message: errorMessage(e)), revision: null);
+      return (result: ServiceResult(ok: false, message: errorMessage(e)),
+          revision: null, conflict: false);
     }
   }
 
