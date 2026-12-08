@@ -44,7 +44,8 @@ class _EksplorScreenState extends State<EksplorScreen> {
   Map<String, int> get _categoryCounts {
     final counts = <String, int>{};
     for (final recipe in widget.recipes) {
-      counts.update(recipe.category, (count) => count + 1, ifAbsent: () => 1);
+      final category = RecipeCategory.canonical(recipe.category);
+      counts.update(category, (count) => count + 1, ifAbsent: () => 1);
     }
     return counts;
   }
@@ -70,8 +71,7 @@ class _EksplorScreenState extends State<EksplorScreen> {
           r.ingredients.any((i) => i.name.toLowerCase().contains(query));
 
       final matchesCat = category == null ||
-          r.category.toLowerCase().contains(category) ||
-          r.title.toLowerCase().contains(category);
+          RecipeCategory.canonical(r.category).toLowerCase() == category;
 
       return matchesQuery && matchesCat;
     }).toList();
@@ -244,22 +244,57 @@ class _EksplorScreenState extends State<EksplorScreen> {
           children: [
             _buildCollectionBanner(
               context: context,
-              tag: 'Western',
+              tag: RecipeCategory.asianFood,
               tagColor: AppColors.primaryContainer,
-              title: 'Kreasi Western Food Otentik',
-              subtitle: '${categories['Western'] ?? 0} resep tersedia',
-              image: MockImages.westernBanner,
-              filterValue: 'Western',
+              title: 'Cita Rasa Asia Autentik',
+              subtitle:
+                  '${categories[RecipeCategory.asianFood] ?? 0} resep tersedia',
+              image: MockImages.beefCurryExplore,
+              filterValue: RecipeCategory.asianFood,
             ),
             const SizedBox(width: 16),
             _buildCollectionBanner(
               context: context,
-              tag: 'Nusantara',
+              tag: RecipeCategory.western,
               tagColor: AppColors.tertiaryContainer,
+              title: 'Kreasi Western Food Otentik',
+              subtitle:
+                  '${categories[RecipeCategory.western] ?? 0} resep tersedia',
+              image: MockImages.westernBanner,
+              filterValue: RecipeCategory.western,
+            ),
+            const SizedBox(width: 16),
+            _buildCollectionBanner(
+              context: context,
+              tag: RecipeCategory.healthyDiet,
+              tagColor: const Color(0xFF10B981),
+              title: 'Menu Sehat Setiap Hari',
+              subtitle:
+                  '${categories[RecipeCategory.healthyDiet] ?? 0} resep tersedia',
+              image: MockImages.salmonPokeHome,
+              filterValue: RecipeCategory.healthyDiet,
+            ),
+            const SizedBox(width: 16),
+            _buildCollectionBanner(
+              context: context,
+              tag: RecipeCategory.dessert,
+              tagColor: AppColors.tertiary,
+              title: 'Manis Penutup Sempurna',
+              subtitle:
+                  '${categories[RecipeCategory.dessert] ?? 0} resep tersedia',
+              image: MockImages.matchaPancakeHome,
+              filterValue: RecipeCategory.dessert,
+            ),
+            const SizedBox(width: 16),
+            _buildCollectionBanner(
+              context: context,
+              tag: RecipeCategory.nusantara,
+              tagColor: AppColors.primary,
               title: 'Sajian Hangat Meja Keluarga',
-              subtitle: '${categories['Nusantara'] ?? 0} resep tersedia',
+              subtitle:
+                  '${categories[RecipeCategory.nusantara] ?? 0} resep tersedia',
               image: MockImages.nusantaraBanner,
-              filterValue: 'Nusantara',
+              filterValue: RecipeCategory.nusantara,
             ),
           ],
         ),
@@ -502,8 +537,11 @@ class _EksplorScreenState extends State<EksplorScreen> {
                 ),
                 InkWell(
                   onTap: () {
-                    _searchController.text = filterValue;
-                    setState(() {});
+                    setState(() {
+                      _searchController.clear();
+                      _selectedCategory =
+                          _selectedCategory == filterValue ? null : filterValue;
+                    });
                   },
                   borderRadius: BorderRadius.circular(20),
                   child: Container(

@@ -1,9 +1,24 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
+import 'package:share_plus/share_plus.dart';
 import '../models/recipe_model.dart';
 import '../services/recipe_service.dart';
 import '../theme/app_theme.dart';
 import 'app_cached_image.dart';
+
+/// Tautan publik yang ikut dibagikan. Ganti bila applicationId rilis berubah.
+const recipeShareAppUrl =
+    'https://play.google.com/store/apps/details?id=com.example.dapurkita';
+
+/// Ringkasan resep + tautan aplikasi untuk dibagikan ke kanal lain.
+String buildRecipeShareText(Recipe recipe) {
+  final ingredients = recipe.ingredients
+      .map((ingredient) => '${ingredient.name} ${ingredient.amount}')
+      .join(', ');
+  return '${recipe.title} — oleh ${recipe.author}\n'
+      'Bahan: $ingredients\n'
+      'Kode resep: ${recipe.code}\n'
+      'Lihat resep lengkap: $recipeShareAppUrl';
+}
 
 class RecipeDetailSheet extends StatefulWidget {
   final Recipe recipe;
@@ -55,6 +70,8 @@ class _RecipeDetailSheetState extends State<RecipeDetailSheet> {
   final Set<String> _checkedIngredients = {};
   bool _submittingReport = false;
   bool _working = false;
+  bool _recooked = false;
+  late int _recookCount = widget.recipe.recooksCount;
   bool? _following;
   late Future<List<Map<String, dynamic>>> _comments;
 
@@ -67,6 +84,11 @@ class _RecipeDetailSheetState extends State<RecipeDetailSheet> {
         uid != widget.recipe.authorId) {
       RecipeService.isFollowing(uid, widget.recipe.authorId).then((value) {
         if (mounted) setState(() => _following = value);
+      }).catchError((Object _) {});
+    }
+    if (uid != null) {
+      RecipeService.hasRecooked(uid, widget.recipe.id).then((value) {
+        if (mounted && value) setState(() => _recooked = true);
       }).catchError((Object _) {});
     }
   }
@@ -99,11 +121,38 @@ class _RecipeDetailSheetState extends State<RecipeDetailSheet> {
       widget.onShowToast?.call('Masuk akun untuk menandai recook.', error: true);
       return;
     }
-    if (_working) return;
+    if (_working || _recooked) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        title: const Text('Tandai sudah memasak?'),
+        content: Text(
+          'Recook resep "${widget.recipe.title}" akan dicatat di profil dan '
+          'terlihat oleh penulis resep. Tanda ini tidak bisa dibatalkan.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialog, false),
+            child: const Text('Batal'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialog, true),
+            child: const Text('Ya, sudah'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
     setState(() => _working = true);
     final result = await RecipeService.markRecook(uid, widget.recipe.id);
     if (!mounted) return;
-    setState(() => _working = false);
+    setState(() {
+      _working = false;
+      if (result.ok) {
+        _recooked = true;
+        _recookCount += 1;
+      }
+    });
     if (result.ok) {
       widget.onRecipeChanged?.call();
     }
@@ -413,18 +462,19 @@ class _RecipeDetailSheetState extends State<RecipeDetailSheet> {
                             ),
                             IconButton(
                               onPressed: () async {
-                                await Clipboard.setData(ClipboardData(
-                                  text:
-                                      '${recipe.title} — oleh ${recipe.author}\n'
-                                      'Bahan: ${recipe.ingredients.map((i) => '${i.name} ${i.amount}').join(', ')}\n'
-                                      'Kode resep: ${recipe.code}',
-                                ));
-                                widget.onShowToast?.call(
-                                    'Ringkasan resep disalin. Siap dibagikan.');
+                                try {
+                                  await SharePlus.instance.share(
+                                    ShareParams(text: buildRecipeShareText(recipe)),
+                                  );
+                                } catch (_) {
+                                  widget.onShowToast?.call(
+                                      'Gagal membuka menu bagikan.',
+                                      error: true);
+                                }
                               },
                               icon: const Icon(Icons.share_outlined,
                                   color: Colors.white),
-                              tooltip: 'Salin untuk dibagikan',
+                              tooltip: 'Bagikan resep',
                             ),
                           ],
                         ),
@@ -764,23 +814,30 @@ class _RecipeDetailSheetState extends State<RecipeDetailSheet> {
 
                     // Cook & Recook Action CTA
                     ElevatedButton.icon(
-                      onPressed: _working ? null : _markRecook,
-                      icon: const Icon(Icons.soup_kitchen, color: Colors.white),
-                      label: const Text(
-                        'Tandai sudah memasak (Recook)',
+                      onPressed: _working || _recooked ? null : _markRecook,
+                      icon: Icon(
+                        _recooked ? Icons.check_circle : Icons.soup_kitchen,
+                        color: _recooked ? colors.secondary : Colors.white,
+                      ),
+                      label: Text(
+                        _recooked
+                            ? 'Sudah dimasak • $_recookCount recook'
+                            : 'Tandai sudah memasak (Recook)',
                         style: TextStyle(
-                          color: Colors.white,
+                          color: _recooked ? colors.secondary : Colors.white,
                           fontWeight: FontWeight.bold,
                           fontSize: 15,
                         ),
                       ),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.primary,
+                        backgroundColor:
+                            _recooked ? colors.surfaceContainerHigh : AppColors.primary,
+                        disabledBackgroundColor: colors.surfaceContainerHigh,
                         padding: const EdgeInsets.symmetric(vertical: 16),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(30),
                         ),
-                        elevation: 4,
+                        elevation: _recooked ? 0 : 4,
                       ),
                     ),
                     const SizedBox(height: 20),

@@ -121,10 +121,11 @@ Panduan lanjutan:
   admin meninjau ulang. Katalog, Favorit, dan Resep Saya masing-masing memuat 25
   dokumen per halaman; pencarian dan pengurutan memakai resep yang sudah dimuat.
   Tab Favorit membaca ulang daftar dari server agar perubahan antarperangkat sinkron.
-- Pencocokan resep dari bahan kulkas, tanpa model AI. Form terbit mendukung
-  maksimal 12 bahan dan 12 langkah.
-- Ulasan dan rating 1–5, ikuti koki, salin ringkasan resep untuk dibagikan,
+- Form terbit mendukung maksimal 12 bahan dan 12 langkah.
+- Ulasan dan rating 1–5, ikuti koki, bagikan resep beserta tautan aplikasi,
   notifikasi aktivitas (suka/recook/ulasan) dalam aplikasi.
+  Tautan bagikan memakai Play Store `com.example.dapurkita` di
+  `lib/widgets/recipe_detail_sheet.dart`; perbarui saat applicationId rilis berubah.
   Detail menampilkan maksimal 20 ulasan terbaru; rata-rata bukan dari seluruh
   ulasan. Notifikasi menampilkan maksimal 30 aktivitas terbaru; penanda di Beranda
   hanya membaca satu aktivitas yang belum dibaca.

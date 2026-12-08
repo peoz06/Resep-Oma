@@ -228,7 +228,7 @@ class _FavoritScreenState extends State<FavoritScreen> {
                   children: [
                     Text(
                       _sortOrder == 'newest'
-                          ? 'Terbaru Disimpan'
+                          ? 'Semua Favorit'
                           : 'Paling Disukai',
                       style: TextStyle(
                           fontWeight: FontWeight.w600,
