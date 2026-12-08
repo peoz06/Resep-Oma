@@ -145,21 +145,23 @@ class _RecipeDetailSheetState extends State<RecipeDetailSheet> {
       builder: (dialog) => StatefulBuilder(
         builder: (dialog, update) => AlertDialog(
           title: const Text('Tulis Ulasan'),
-          content: Column(mainAxisSize: MainAxisSize.min, children: [
-            Wrap(children: [for (var star = 1; star <= 5; star++)
-              IconButton(
-                tooltip: '$star bintang',
-                onPressed: () => update(() => rating = star),
-                icon: Icon(star <= rating ? Icons.star : Icons.star_border,
-                    color: AppColors.primary),
-              )]),
-            // Tanpa controller lokal: dispose controller saat dialog masih animasi
-            // keluar membuat TextField memakai objek yang sudah dibuang.
-            TextField(
-                onChanged: (value) => reviewText = value,
-                maxLength: 500, maxLines: 3,
-                decoration: const InputDecoration(labelText: 'Ulasan resep')),
-          ]),
+          content: SingleChildScrollView(
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Wrap(children: [for (var star = 1; star <= 5; star++)
+                IconButton(
+                  tooltip: '$star bintang',
+                  onPressed: () => update(() => rating = star),
+                  icon: Icon(star <= rating ? Icons.star : Icons.star_border,
+                      color: AppColors.primary),
+                )]),
+              // Tanpa controller lokal: dispose controller saat dialog masih animasi
+              // keluar membuat TextField memakai objek yang sudah dibuang.
+              TextField(
+                  onChanged: (value) => reviewText = value,
+                  maxLength: 500, maxLines: 3,
+                  decoration: const InputDecoration(labelText: 'Ulasan resep')),
+            ]),
+          ),
           actions: [
             TextButton(onPressed: () => Navigator.pop(dialog), child: const Text('Batal')),
             TextButton(onPressed: () {
@@ -821,6 +823,25 @@ class _RecipeDetailSheetState extends State<RecipeDetailSheet> {
                             trailing: item['authorId'] == widget.currentUserId
                                 ? IconButton(tooltip: 'Hapus ulasan',
                                     onPressed: () async {
+                                      final confirmed = await showDialog<bool>(
+                                        context: context,
+                                        builder: (dialog) => AlertDialog(
+                                          title: const Text('Hapus ulasan?'),
+                                          content: const Text(
+                                              'Ulasan Anda akan dihapus permanen dan tidak bisa dikembalikan.'),
+                                          actions: [
+                                            TextButton(
+                                                onPressed: () =>
+                                                    Navigator.pop(dialog, false),
+                                                child: const Text('Batal')),
+                                            TextButton(
+                                                onPressed: () =>
+                                                    Navigator.pop(dialog, true),
+                                                child: const Text('Hapus')),
+                                          ],
+                                        ),
+                                      );
+                                      if (confirmed != true || !mounted) return;
                                       final result = await RecipeService.deleteComment(
                                           widget.recipe.id, item['id'] as String);
                                       if (!mounted) return;
