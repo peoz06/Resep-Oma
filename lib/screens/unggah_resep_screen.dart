@@ -78,12 +78,8 @@ class _UnggahResepScreenState extends State<UnggahResepScreen> {
     _subPhotos = (recipe.secondaryImages ?? const <String>[])
         .where(AppCachedImage.isNetworkSource)
         .toList();
-    _ingredients
-      ..clear()
-      ..addAll(recipe.ingredients);
-    _steps
-      ..clear()
-      ..addAll(recipe.steps);
+    _ingredients.addAll(recipe.ingredients);
+    _steps.addAll(recipe.steps);
   }
 
   Future<void> _restoreDraft() async {
@@ -110,9 +106,8 @@ class _UnggahResepScreenState extends State<UnggahResepScreen> {
         _servingsController.text = draft['servings'] as String? ?? '';
         final savedDifficulty = draft['difficulty'] as String?;
         _difficulty = const ['Mudah', 'Sedang', 'Sulit'].contains(savedDifficulty)
-            ? savedDifficulty : null;
-        assert(_difficulty == null ||
-            const ['Mudah', 'Sedang', 'Sulit'].contains(_difficulty));
+            ? savedDifficulty
+            : null;
         final ingredients = draft['ingredients'] as List? ?? [];
         for (var i = 0; i < ingredients.length; i++) {
           _ingredients.add(Ingredient.fromFirestore(
@@ -549,7 +544,6 @@ class _UnggahResepScreenState extends State<UnggahResepScreen> {
     final form = ListView(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
       children: [
-        // Header halaman: judul + notifikasi + avatar
         PageHeader(
           title: widget.recipe == null ? 'Unggah Resep' : 'Edit Resep',
           userId: widget.userId,
@@ -558,7 +552,6 @@ class _UnggahResepScreenState extends State<UnggahResepScreen> {
         ),
         const SizedBox(height: 16),
 
-        // Intro Banner
         Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -620,7 +613,6 @@ class _UnggahResepScreenState extends State<UnggahResepScreen> {
         ],
         const SizedBox(height: 20),
 
-        // Hero Photo Upload Card
         Container(
           padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(
@@ -671,7 +663,6 @@ class _UnggahResepScreenState extends State<UnggahResepScreen> {
               ),
               const SizedBox(height: 18),
 
-              // Platter Avatar
               Tooltip(
                 message: 'Pilih foto utama resep',
                 child: GestureDetector(
@@ -717,7 +708,6 @@ class _UnggahResepScreenState extends State<UnggahResepScreen> {
               ),
               const SizedBox(height: 20),
 
-              // Thumbnail row
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
@@ -782,7 +772,6 @@ class _UnggahResepScreenState extends State<UnggahResepScreen> {
         ),
         const SizedBox(height: 24),
 
-        // Detail Resep Section
         Container(
           padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(
@@ -808,7 +797,6 @@ class _UnggahResepScreenState extends State<UnggahResepScreen> {
               ),
               const SizedBox(height: 16),
 
-              // Title Field
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
@@ -838,7 +826,6 @@ class _UnggahResepScreenState extends State<UnggahResepScreen> {
               ),
               const SizedBox(height: 14),
 
-              // Description Field
               Text('Deskripsi Singkat',
                   style: TextStyle(
                       fontWeight: FontWeight.w600,
@@ -855,7 +842,6 @@ class _UnggahResepScreenState extends State<UnggahResepScreen> {
               ),
               const SizedBox(height: 16),
 
-              // Category Pills
               Text('Kategori Masakan',
                   style: TextStyle(
                       fontWeight: FontWeight.w600,
@@ -895,7 +881,6 @@ class _UnggahResepScreenState extends State<UnggahResepScreen> {
               ),
               const SizedBox(height: 18),
 
-              // Triple Metrics
               Row(
                 children: [
                   _buildMetricInput(context, 'Waktu', Icons.timer,
@@ -952,7 +937,6 @@ class _UnggahResepScreenState extends State<UnggahResepScreen> {
         ),
         const SizedBox(height: 24),
 
-        // Bahan-Bahan Section
         Container(
           padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(
@@ -1085,7 +1069,6 @@ class _UnggahResepScreenState extends State<UnggahResepScreen> {
         ),
         const SizedBox(height: 24),
 
-        // Langkah Memasak Section
         Container(
           padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(
@@ -1216,7 +1199,6 @@ class _UnggahResepScreenState extends State<UnggahResepScreen> {
         ),
         const SizedBox(height: 28),
 
-        // Primary Publish CTA
         ElevatedButton(
           onPressed: _isPublishing ? null : _handlePublish,
           style: ElevatedButton.styleFrom(

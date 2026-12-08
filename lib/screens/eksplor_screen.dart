@@ -62,15 +62,16 @@ class _EksplorScreenState extends State<EksplorScreen> {
     final categories = _categoryCounts;
 
     final filtered = widget.recipes.where((r) {
+      final category = _selectedCategory?.toLowerCase();
       final matchesQuery = query.isEmpty ||
           r.title.toLowerCase().contains(query) ||
           r.author.toLowerCase().contains(query) ||
           r.category.toLowerCase().contains(query) ||
           r.ingredients.any((i) => i.name.toLowerCase().contains(query));
 
-      final matchesCat = _selectedCategory == null ||
-          r.category.toLowerCase().contains(_selectedCategory!.toLowerCase()) ||
-          r.title.toLowerCase().contains(_selectedCategory!.toLowerCase());
+      final matchesCat = category == null ||
+          r.category.toLowerCase().contains(category) ||
+          r.title.toLowerCase().contains(category);
 
       return matchesQuery && matchesCat;
     }).toList();
@@ -82,7 +83,6 @@ class _EksplorScreenState extends State<EksplorScreen> {
     }
 
     final headers = <Widget>[
-      // Header halaman: judul + notifikasi + avatar
       PageHeader(
         title: 'Eksplor',
         userId: widget.userId,
@@ -91,7 +91,6 @@ class _EksplorScreenState extends State<EksplorScreen> {
       ),
       const SizedBox(height: 20),
 
-      // Search & Filter Row
       Row(
         children: [
           Expanded(
@@ -109,7 +108,7 @@ class _EksplorScreenState extends State<EksplorScreen> {
                   Expanded(
                     child: TextField(
                       controller: _searchController,
-                      onChanged: (val) => setState(() {}),
+                      onChanged: (_) => setState(() {}),
                       style: TextStyle(fontSize: 14, color: colors.onSurface),
                       decoration: InputDecoration(
                         hintText: 'Cari resep, bahan, atau koki...',
@@ -160,7 +159,6 @@ class _EksplorScreenState extends State<EksplorScreen> {
       ),
       const SizedBox(height: 12),
 
-      // Category Quick Tags
       SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         clipBehavior: Clip.none,
@@ -213,7 +211,6 @@ class _EksplorScreenState extends State<EksplorScreen> {
       ),
       const SizedBox(height: 24),
 
-      // Featured Collections Banners
       Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
@@ -269,7 +266,6 @@ class _EksplorScreenState extends State<EksplorScreen> {
       ),
       const SizedBox(height: 28),
 
-      // Category Grid
       Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
@@ -348,7 +344,6 @@ class _EksplorScreenState extends State<EksplorScreen> {
       ),
       const SizedBox(height: 28),
 
-      // Catalog Recipes Section
       Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         crossAxisAlignment: CrossAxisAlignment.end,
@@ -393,7 +388,6 @@ class _EksplorScreenState extends State<EksplorScreen> {
           ),
         ),
 
-      // Tabs: Terpopuler, Terbaru, Paling Di-recook
       SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         child: Row(
@@ -602,7 +596,6 @@ class _EksplorScreenState extends State<EksplorScreen> {
             padding: const EdgeInsets.all(16),
             child: Column(
               children: [
-                // Top row: category & likes & heart
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
@@ -676,7 +669,6 @@ class _EksplorScreenState extends State<EksplorScreen> {
                 ),
                 const SizedBox(height: 12),
 
-                // Middle row: Circular food plate + title & details
                 Row(
                   children: [
                     AppCachedImage(
@@ -764,7 +756,6 @@ class _EksplorScreenState extends State<EksplorScreen> {
                 ),
                 const SizedBox(height: 12),
 
-                // Bottom Action: Tingkat + Lihat Resep
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [

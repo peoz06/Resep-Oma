@@ -204,22 +204,23 @@ class _ProfilScreenState extends State<ProfilScreen> {
                       final newEmail =
                           email.trim().isEmpty ? _email : email.trim();
 
-                       AppUser? savedUser;
-                       String? savedMessage;
+                      AppUser? savedUser;
+                      String? savedMessage;
 
-                       // Simpan ke Firestore (jika user sudah login)
-                       if (widget.isLoggedIn && widget.userId != null) {
-                         final uid = widget.userId;
-                         setDialogState(() => saving = true);
-                         final res = await AuthService.updateProfile(
-                           name: newName,
-                           email: newEmail,
-                         );
-                         if (!mounted || !context.mounted ||
-                             uid != widget.userId ||
-                             uid != AuthService.firebaseUser?.uid) {
-                           return;
-                         }
+                      // Simpan ke Firestore (jika user sudah login)
+                      if (widget.isLoggedIn && widget.userId != null) {
+                        final uid = widget.userId;
+                        setDialogState(() => saving = true);
+                        final res = await AuthService.updateProfile(
+                          name: newName,
+                          email: newEmail,
+                        );
+                        if (!mounted ||
+                            !context.mounted ||
+                            uid != widget.userId ||
+                            uid != AuthService.firebaseUser?.uid) {
+                          return;
+                        }
                         if (!res.ok) {
                           setDialogState(() => saving = false);
                           widget.onShowToast?.call(
@@ -230,20 +231,20 @@ class _ProfilScreenState extends State<ProfilScreen> {
                           );
                           return;
                         }
-                         savedUser = res.user;
-                         savedMessage = res.message;
+                        savedUser = res.user;
+                        savedMessage = res.message;
                       }
 
-                       setState(() {
-                         _name = savedUser?.name ?? newName;
-                         _email = savedUser?.email ?? newEmail;
-                       });
-                       if (context.mounted) Navigator.pop(context);
-                       widget.onUpdateProfile
-                           ?.call(_name, _email, savedUser);
-                       widget.onShowToast?.call(
-                         widget.isLoggedIn
-                             ? savedMessage ?? 'Profil berhasil disimpan ke database!'
+                      setState(() {
+                        _name = savedUser?.name ?? newName;
+                        _email = savedUser?.email ?? newEmail;
+                      });
+                      if (context.mounted) Navigator.pop(context);
+                      widget.onUpdateProfile?.call(_name, _email, savedUser);
+                      widget.onShowToast?.call(
+                        widget.isLoggedIn
+                            ? savedMessage ??
+                                'Profil berhasil disimpan ke database!'
                             : 'Nama berhasil diubah menjadi "$newName" (mode tamu, tidak tersimpan).',
                       );
                     },
@@ -328,7 +329,6 @@ class _ProfilScreenState extends State<ProfilScreen> {
     final header = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // Header halaman: judul + notifikasi + avatar.
         // Avatar header tidak mengganti foto: ganti foto hanya dari avatar besar
         // di bawah, agar tap tak sengaja tidak membuka galeri/kamera.
         PageHeader(
@@ -338,7 +338,6 @@ class _ProfilScreenState extends State<ProfilScreen> {
         ),
         const SizedBox(height: 16),
 
-        // Profile Header
         Row(
           children: [
             if (widget.isLoggedIn)
@@ -418,7 +417,6 @@ class _ProfilScreenState extends State<ProfilScreen> {
         ),
         const SizedBox(height: 14),
 
-        // Action Button: Edit Profil (if logged in) or Masuk / Daftar Akun (if guest)
         if (widget.isLoggedIn)
           OutlinedButton.icon(
             onPressed: _editProfileDialog,
@@ -460,7 +458,6 @@ class _ProfilScreenState extends State<ProfilScreen> {
         ],
         const SizedBox(height: 14),
 
-        // Stats Box
         Container(
           padding: const EdgeInsets.symmetric(vertical: 14),
           decoration: BoxDecoration(
@@ -565,7 +562,6 @@ class _ProfilScreenState extends State<ProfilScreen> {
           ),
         const SizedBox(height: 18),
 
-        // Buat Resep Promo Banner
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
@@ -638,7 +634,6 @@ class _ProfilScreenState extends State<ProfilScreen> {
         ),
         const SizedBox(height: 24),
 
-        // Active Recipes Section Header
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
@@ -722,7 +717,6 @@ class _ProfilScreenState extends State<ProfilScreen> {
         ],
         const SizedBox(height: 24),
 
-        // Account Settings List
         Text(
           'PENGATURAN AKUN',
           style: TextStyle(

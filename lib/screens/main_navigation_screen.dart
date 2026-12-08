@@ -40,7 +40,6 @@ class MainNavigationScreen extends StatefulWidget {
 class _MainNavigationScreenState extends State<MainNavigationScreen> {
   AppMode _currentMode = AppMode.user;
 
-  // Guest State by default!
   bool _isLoggedIn = false;
   String? _currentUserId;
   String _currentUserRole = 'user';
@@ -595,8 +594,8 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
       _currentMode = AppMode.user;
       _loadingRecipes = false;
       _recipes = _recipes
-          .map((r) => r.copyWith(isFavorite: false, isMyRecipe: false))
-          .map((r) => r.copyWith(isLiked: false))
+          .map((r) => r.copyWith(
+              isFavorite: false, isMyRecipe: false, isLiked: false))
           .toList();
     });
     final logoutMessage =
@@ -790,7 +789,6 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
           darkMode: widget.darkMode,
           onToggleDarkMode: widget.onToggleDarkMode,
           onLogoutAdmin: _confirmLogout,
-          onShowToast: _showToast,
         );
       }
     } else {
@@ -860,7 +858,6 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                     : currentScreenWidget,
           ),
 
-          // Floating Toast
           Positioned(
             bottom: 24,
             left: 20,
@@ -934,7 +931,6 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
       return mobileAppShell;
     }
 
-    // Responsive Desktop / Tablet Wrapper: centers the mobile phone shell cleanly
     return Scaffold(
       backgroundColor:
           widget.darkMode ? const Color(0xFF0A0A0C) : const Color(0xFFE2DFE8),
@@ -1004,7 +1000,6 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
           onOpenProfile: () => _openUserTab(4),
           onSelectRecipe: _selectRecipe,
           onToggleFavorite: _toggleFavorite,
-          onShowToast: _showToast,
           onLoadMore: _nextPersonalDoc == null
               ? null
               : () => _loadPersonalRecipes(more: true),
@@ -1113,7 +1108,6 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
       );
     }
 
-    // User Mode Navigation Bar
     return Container(
       decoration: BoxDecoration(
         color: colors.surfaceContainerLowest,
@@ -1133,7 +1127,6 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
             children: [
               _buildNavItem(Icons.home, 'Beranda', 0),
               _buildNavItem(Icons.explore, 'Eksplor', 1),
-              // Center Add Recipe FAB with Auth Guard!
               Tooltip(
                 message: 'Unggah resep',
                 child: Semantics(
