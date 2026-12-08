@@ -15,6 +15,9 @@ class BerandaScreen extends StatefulWidget {
   final String? userAvatar;
   final VoidCallback? onOpenProfile;
 
+  /// Tarik-untuk-menyegarkan; null berarti gestur tidak memuat ulang apa pun.
+  final Future<void> Function()? onRefresh;
+
   const BerandaScreen({
     super.key,
     required this.recipes,
@@ -25,6 +28,7 @@ class BerandaScreen extends StatefulWidget {
     this.userId,
     this.userAvatar,
     this.onOpenProfile,
+    this.onRefresh,
   });
 
   @override
@@ -57,9 +61,12 @@ class _BerandaScreenState extends State<BerandaScreen> {
           .toList();
     }
 
-    return ListView(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-      children: [
+    return RefreshIndicator(
+      onRefresh: widget.onRefresh ?? () async {},
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+        children: [
         // Header halaman: judul + notifikasi + avatar
         PageHeader(
           title: 'Beranda',
@@ -318,6 +325,7 @@ class _BerandaScreenState extends State<BerandaScreen> {
         ),
         const SizedBox(height: 20),
       ],
+      ),
     );
   }
 

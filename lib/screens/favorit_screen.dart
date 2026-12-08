@@ -15,6 +15,9 @@ class FavoritScreen extends StatefulWidget {
   final String? userAvatar;
   final VoidCallback? onOpenProfile;
 
+  /// Tarik-untuk-menyegarkan; null berarti gestur tidak memuat ulang apa pun.
+  final Future<void> Function()? onRefresh;
+
   const FavoritScreen({
     super.key,
     required this.recipes,
@@ -26,6 +29,7 @@ class FavoritScreen extends StatefulWidget {
     this.userId,
     this.userAvatar,
     this.onOpenProfile,
+    this.onRefresh,
   });
 
   @override
@@ -163,24 +167,6 @@ class _FavoritScreenState extends State<FavoritScreen> {
               ),
             ),
             const SizedBox(width: 10),
-            IconButton(
-              tooltip: 'Ubah urutan resep favorit',
-              onPressed: () {
-                setState(() {
-                  _sortOrder = _sortOrder == 'newest' ? 'popular' : 'newest';
-                });
-                widget.onShowToast?.call(
-                  'Diurutkan berdasarkan ${_sortOrder == 'newest' ? 'Terbaru Disimpan' : 'Paling Disukai'}',
-                );
-              },
-              icon: Icon(Icons.tune, color: colors.onSurface, size: 20),
-              style: IconButton.styleFrom(
-                backgroundColor: colors.surfaceContainerHigh,
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16)),
-                minimumSize: const Size(48, 48),
-              ),
-            ),
           ],
         ),
         const SizedBox(height: 14),
@@ -275,18 +261,21 @@ class _FavoritScreenState extends State<FavoritScreen> {
       ],
     );
 
-    return ListView.builder(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-      itemCount: favorites.length + 2,
-      itemBuilder: (context, index) {
-        if (index == 0) return header;
-        if (index <= favorites.length) {
-          return _buildFavoriteCard(context, favorites[index - 1]);
-        }
-        return Padding(
-          padding: const EdgeInsets.only(bottom: 20),
-          child: Column(
-            children: [
+    return RefreshIndicator(
+      onRefresh: widget.onRefresh ?? () async {},
+      child: ListView.builder(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+        itemCount: favorites.length + 2,
+        itemBuilder: (context, index) {
+          if (index == 0) return header;
+          if (index <= favorites.length) {
+            return _buildFavoriteCard(context, favorites[index - 1]);
+          }
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 20),
+            child: Column(
+              children: [
               if (favorites.isEmpty)
                 Container(
                   width: double.infinity,
@@ -353,9 +342,10 @@ class _FavoritScreenState extends State<FavoritScreen> {
                 ),
               ],
             ],
-          ),
-        );
-      },
+            ),
+          );
+        },
+      ),
     );
   }
 

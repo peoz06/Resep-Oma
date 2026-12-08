@@ -175,10 +175,13 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
 
   /// Muat daftar resep dari Firestore.
   /// Data contoh hanya dipakai tanpa Firebase; kegagalan izin tidak disamarkan sebagai katalog kosong.
-  Future<void> _loadRecipes() async {
+  ///
+  /// [silent] dipakai tarik-untuk-menyegarkan: konten lama tetap tampil (tanpa
+  /// spinner penuh) supaya state tab tidak dibongkar.
+  Future<void> _loadRecipes({bool silent = false}) async {
     final request = ++_catalogRequest;
     setState(() {
-      _loadingRecipes = true;
+      if (!silent) _loadingRecipes = true;
       _loadingMoreRecipes = false;
       _recipePage = null;
     });
@@ -968,6 +971,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
           onSelectRecipe: _selectRecipe,
           onToggleFavorite: _toggleFavorite,
           onNavigateToExplore: () => _openUserTab(1),
+          onRefresh: () => _loadRecipes(silent: true),
         );
       case 1:
         return EksplorScreen(
@@ -980,6 +984,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
           onShowToast: _showToast,
           onLoadMore: _recipePage?.next == null ? null : _loadMoreRecipes,
           loadingMore: _loadingMoreRecipes,
+          onRefresh: () => _loadRecipes(silent: true),
         );
       case 2:
         return UnggahResepScreen(
@@ -1004,6 +1009,10 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
               ? null
               : () => _loadPersonalRecipes(more: true),
           loadingMore: _loadingMorePersonal,
+          onRefresh: () async {
+            await _loadRecipes(silent: true);
+            await _loadPersonalRecipes();
+          },
         );
       case 4:
       default:

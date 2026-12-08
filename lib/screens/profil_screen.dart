@@ -328,12 +328,13 @@ class _ProfilScreenState extends State<ProfilScreen> {
     final header = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // Header halaman: judul + notifikasi + avatar
+        // Header halaman: judul + notifikasi + avatar.
+        // Avatar header tidak mengganti foto: ganti foto hanya dari avatar besar
+        // di bawah, agar tap tak sengaja tidak membuka galeri/kamera.
         PageHeader(
           title: 'Profil',
           userId: widget.userId,
           avatarUrl: widget.userAvatar,
-          onAvatarTap: widget.isLoggedIn ? _changeAvatar : null,
         ),
         const SizedBox(height: 16),
 

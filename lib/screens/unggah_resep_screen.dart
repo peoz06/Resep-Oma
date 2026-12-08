@@ -281,25 +281,27 @@ class _UnggahResepScreenState extends State<UnggahResepScreen> {
         title: Text(
             ingredient == null ? 'Tambah Bahan Masakan' : 'Edit Bahan Masakan',
             style: const TextStyle(fontSize: 16)),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextFormField(
-              initialValue: ingredient?.name,
-              onChanged: (value) => name = value,
-              textInputAction: TextInputAction.next,
-              decoration: const InputDecoration(
-                  labelText: 'Nama Bahan (mis. Rumput Laut)'),
-            ),
-            const SizedBox(height: 10),
-            TextFormField(
-              initialValue: ingredient?.amount,
-              onChanged: (value) => amount = value,
-              textInputAction: TextInputAction.done,
-              decoration:
-                  const InputDecoration(labelText: 'Takaran (mis. 2 lembar)'),
-            ),
-          ],
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextFormField(
+                initialValue: ingredient?.name,
+                onChanged: (value) => name = value,
+                textInputAction: TextInputAction.next,
+                decoration: const InputDecoration(
+                    labelText: 'Nama Bahan (mis. Rumput Laut)'),
+              ),
+              const SizedBox(height: 10),
+              TextFormField(
+                initialValue: ingredient?.amount,
+                onChanged: (value) => amount = value,
+                textInputAction: TextInputAction.done,
+                decoration: const InputDecoration(
+                    labelText: 'Takaran (mis. 2 lembar)'),
+              ),
+            ],
+          ),
         ),
         actions: [
           TextButton(
@@ -351,25 +353,27 @@ class _UnggahResepScreenState extends State<UnggahResepScreen> {
         title: Text(
             step == null ? 'Tambah Langkah Memasak' : 'Edit Langkah Memasak',
             style: const TextStyle(fontSize: 16)),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextFormField(
-              initialValue: step?.title,
-              onChanged: (value) => title = value,
-              textInputAction: TextInputAction.next,
-              decoration: const InputDecoration(
-                  labelText: 'Judul Langkah (mis. Penyajian)'),
-            ),
-            const SizedBox(height: 10),
-            TextFormField(
-              initialValue: step?.description,
-              onChanged: (value) => description = value,
-              maxLines: 3,
-              decoration:
-                  const InputDecoration(labelText: 'Instruksi Langkah'),
-            ),
-          ],
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextFormField(
+                initialValue: step?.title,
+                onChanged: (value) => title = value,
+                textInputAction: TextInputAction.next,
+                decoration: const InputDecoration(
+                    labelText: 'Judul Langkah (mis. Penyajian)'),
+              ),
+              const SizedBox(height: 10),
+              TextFormField(
+                initialValue: step?.description,
+                onChanged: (value) => description = value,
+                maxLines: 3,
+                decoration:
+                    const InputDecoration(labelText: 'Instruksi Langkah'),
+              ),
+            ],
+          ),
         ),
         actions: [
           TextButton(

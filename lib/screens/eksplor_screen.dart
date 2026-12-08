@@ -15,6 +15,9 @@ class EksplorScreen extends StatefulWidget {
   final String? userAvatar;
   final VoidCallback? onOpenProfile;
 
+  /// Tarik-untuk-menyegarkan; null berarti gestur tidak memuat ulang apa pun.
+  final Future<void> Function()? onRefresh;
+
   const EksplorScreen({
     super.key,
     required this.recipes,
@@ -26,6 +29,7 @@ class EksplorScreen extends StatefulWidget {
     this.userId,
     this.userAvatar,
     this.onOpenProfile,
+    this.onRefresh,
   });
 
   @override
@@ -179,17 +183,20 @@ class _EksplorScreenState extends State<EksplorScreen> {
             ),
             const SizedBox(width: 10),
             ...categories.keys.map((tag) {
+              final active = _selectedCategory == tag;
               return Padding(
                 padding: const EdgeInsets.only(right: 8),
                 child: ActionChip(
                   label: Text(tag),
                   onPressed: () {
-                    _searchController.text = tag;
-                    setState(() {});
+                    setState(() {
+                      _selectedCategory = active ? null : tag;
+                    });
                   },
-                  backgroundColor: colors.surfaceContainer,
+                  backgroundColor:
+                      active ? context.activeChipBg : colors.surfaceContainer,
                   labelStyle: TextStyle(
-                    color: colors.onSurfaceVariant,
+                    color: active ? Colors.white : colors.onSurfaceVariant,
                     fontSize: 11,
                     fontWeight: FontWeight.w500,
                   ),
@@ -402,33 +409,37 @@ class _EksplorScreenState extends State<EksplorScreen> {
       const SizedBox(height: 16),
     ];
 
-    return ListView.builder(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-      itemCount: headers.length + filtered.length + 1,
-      itemBuilder: (context, index) {
-        if (index < headers.length) return headers[index];
-        final recipeIndex = index - headers.length;
-        if (recipeIndex < filtered.length) {
-          return _buildExploreRecipeCard(context, filtered[recipeIndex]);
-        }
-        return Padding(
-          padding: const EdgeInsets.only(bottom: 24),
-          child: Column(
-            children: [
-              if (filtered.isEmpty) const Text('Tidak ada resep yang cocok.'),
-              if (widget.onLoadMore != null) ...[
-                const SizedBox(height: 8),
-                OutlinedButton(
-                  onPressed: widget.loadingMore ? null : widget.onLoadMore,
-                  child: Text(widget.loadingMore
-                      ? 'Memuat...'
-                      : 'Muat lebih banyak resep'),
-                ),
+    return RefreshIndicator(
+      onRefresh: widget.onRefresh ?? () async {},
+      child: ListView.builder(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+        itemCount: headers.length + filtered.length + 1,
+        itemBuilder: (context, index) {
+          if (index < headers.length) return headers[index];
+          final recipeIndex = index - headers.length;
+          if (recipeIndex < filtered.length) {
+            return _buildExploreRecipeCard(context, filtered[recipeIndex]);
+          }
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 24),
+            child: Column(
+              children: [
+                if (filtered.isEmpty) const Text('Tidak ada resep yang cocok.'),
+                if (widget.onLoadMore != null) ...[
+                  const SizedBox(height: 8),
+                  OutlinedButton(
+                    onPressed: widget.loadingMore ? null : widget.onLoadMore,
+                    child: Text(widget.loadingMore
+                        ? 'Memuat...'
+                        : 'Muat lebih banyak resep'),
+                  ),
+                ],
               ],
-            ],
-          ),
-        );
-      },
+            ),
+          );
+        },
+      ),
     );
   }
 
