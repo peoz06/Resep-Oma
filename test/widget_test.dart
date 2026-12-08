@@ -94,7 +94,7 @@ void main() {
     expect(find.text('0 Resep Ditampilkan'), findsOneWidget);
   });
 
-  testWidgets('Ganti mode gelap dianimasikan, bukan berganti seketika',
+  testWidgets('Ganti mode gelap: tema seketika, bingkai lama dipudarkan',
       (tester) async {
     await tester.pumpWidget(const DapurKitaApp());
     await bootstrap(tester);
@@ -107,26 +107,35 @@ void main() {
         .element(find.byType(MainNavigationScreen))
         .palette
         .platterSurface;
-    final before = surface();
-    expect(before, isNot(AppColors.darkSurface));
+    expect(surface(), isNot(AppColors.darkSurface));
+    expect(find.byType(RawImage), findsNothing);
 
     tester
         .widget<MainNavigationScreen>(find.byType(MainNavigationScreen))
         .onToggleDarkMode(true);
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 150));
 
-    final middle = surface();
-    expect(middle, isNot(before), reason: 'warna sudah harus bergerak');
-    expect(middle, isNot(AppColors.darkSurface),
-        reason: 'belum boleh langsung berubah total');
-    // Warna turunan (platter/badge) harus ikut diinterpolasi, bukan patah.
-    expect(platter(), isNot(AppPalette.light.platterSurface));
-    expect(platter(), isNot(AppPalette.dark.platterSurface));
-
-    await tester.pumpAndSettle();
+    // Tema berganti dalam satu frame: tidak ada widget yang dibangun ulang
+    // berulang kali, jadi tidak ada frame drop di perangkat lambat.
     expect(surface(), AppColors.darkSurface);
     expect(platter(), AppPalette.dark.platterSurface);
+
+    // Bingkai lama ditumpuk di atas UI baru dan memudar.
+    expect(find.byType(RawImage), findsOneWidget);
+    double overlayOpacity() => tester
+        .widget<Opacity>(find
+            .ancestor(of: find.byType(RawImage), matching: find.byType(Opacity))
+            .first)
+        .opacity;
+    expect(overlayOpacity(), 1);
+
+    await tester.pump(const Duration(milliseconds: 110));
+    expect(overlayOpacity(), lessThan(1));
+    expect(overlayOpacity(), greaterThan(0));
+
+    await tester.pumpAndSettle();
+    expect(find.byType(RawImage), findsNothing,
+        reason: 'overlay harus dibuang setelah transisi selesai');
   });
 
   testWidgets('Isi pencarian Eksplor tetap ada setelah berpindah tab',
