@@ -460,7 +460,7 @@ class RecipeService {
 
   // ───────────────────────── FAVORIT ─────────────────────────
 
-  static String _favId(String uid, String recipeId) => '${uid}__$recipeId';
+  static String _docId(String uid, String recipeId) => '${uid}__$recipeId';
 
   /// Ambil satu halaman metadata favorit milik [uid] dari server.
   static Future<FavoritePage> fetchFavoriteDatesPage(
@@ -533,7 +533,7 @@ class RecipeService {
     if (!isReady) return null;
     try {
       return await _db.runTransaction<bool>((tx) async {
-        final ref = _favorites.doc(_favId(uid, recipeId));
+        final ref = _favorites.doc(_docId(uid, recipeId));
         if ((await tx.get(ref)).exists) {
           tx.delete(ref);
           return false;
@@ -587,25 +587,26 @@ class RecipeService {
     try {
       return await _db.runTransaction<bool>((tx) async {
         final recipeRef = _recipes.doc(recipeId);
-        final likeRef = _likes.doc(_favId(uid, recipeId));
+        final likeRef = _likes.doc(_docId(uid, recipeId));
         final recipe = await tx.get(recipeRef);
         final like = await tx.get(likeRef);
-        final notificationRef = _notifications.doc('like-${_favId(uid, recipeId)}');
+        final notificationRef = _notifications.doc('like-${_docId(uid, recipeId)}');
         final notification = await tx.get(notificationRef);
         if (!recipe.exists) throw StateError('Resep tidak ditemukan');
+        final recipeData = recipe.data();
         final liked = !like.exists;
-        final count = (recipe.data()?['likesCount'] as num?)?.toInt() ?? 0;
+        final count = (recipeData?['likesCount'] as num?)?.toInt() ?? 0;
         tx.update(recipeRef, {'likesCount': count + (liked ? 1 : -1)});
         if (liked) {
           tx.set(likeRef, {
             'uid': uid, 'recipeId': recipeId,
             'createdAt': FieldValue.serverTimestamp(),
           });
-          final author = recipe.data()?['authorId'] as String?;
+          final author = recipeData?['authorId'] as String?;
           if (author != null && author != uid && !notification.exists) {
             tx.set(notificationRef, {
               'recipientId': author, 'actorId': uid, 'recipeId': recipeId,
-              'kind': 'like', 'title': recipe.data()?['title'],
+              'kind': 'like', 'title': recipeData?['title'],
               'seen': false, 'createdAt': FieldValue.serverTimestamp(),
             });
           }
@@ -630,7 +631,7 @@ class RecipeService {
     try {
       return await _db.runTransaction<ServiceResult>((tx) async {
         final recipeRef = _recipes.doc(recipeId);
-        final recookRef = _recooks.doc(_favId(uid, recipeId));
+        final recookRef = _recooks.doc(_docId(uid, recipeId));
         final recipe = await tx.get(recipeRef);
         final existing = await tx.get(recookRef);
         if (!recipe.exists) {
@@ -639,17 +640,18 @@ class RecipeService {
         if (existing.exists) {
           return const ServiceResult(ok: false, message: 'Anda sudah menandai recook resep ini.');
         }
-        final count = (recipe.data()?['recooksCount'] as num?)?.toInt() ?? 0;
+        final recipeData = recipe.data();
+        final count = (recipeData?['recooksCount'] as num?)?.toInt() ?? 0;
         tx.update(recipeRef, {'recooksCount': count + 1});
         tx.set(recookRef, {
           'uid': uid, 'recipeId': recipeId,
           'createdAt': FieldValue.serverTimestamp(),
         });
-        final author = recipe.data()?['authorId'] as String?;
+        final author = recipeData?['authorId'] as String?;
         if (author != null && author != uid) {
-          tx.set(_notifications.doc('recook-${_favId(uid, recipeId)}'), {
+          tx.set(_notifications.doc('recook-${_docId(uid, recipeId)}'), {
             'recipientId': author, 'actorId': uid, 'recipeId': recipeId,
-            'kind': 'recook', 'title': recipe.data()?['title'],
+            'kind': 'recook', 'title': recipeData?['title'],
             'seen': false, 'createdAt': FieldValue.serverTimestamp(),
           });
         }
@@ -684,7 +686,7 @@ class RecipeService {
       if (!profile.exists) return const ServiceResult(ok: false, message: 'Profil tidak ditemukan.');
       // shortcut: satu ulasan per akun per resep agar rating tak bisa dispam.
       final comment = _recipes.doc(recipeId).collection('comments')
-          .doc(_favId(uid, recipeId));
+          .doc(_docId(uid, recipeId));
       final existing = await _readDoc(comment);
       if (existing.exists) {
         await comment.update({'text': text.trim(), 'rating': rating});
@@ -729,7 +731,7 @@ class RecipeService {
       return null;
     }
     try {
-      final ref = _follows.doc(_favId(uid, authorId));
+      final ref = _follows.doc(_docId(uid, authorId));
       final existing = await _readDoc(ref);
       if (existing.exists) {
         await ref.delete();
@@ -747,7 +749,7 @@ class RecipeService {
 
   static Future<bool> isFollowing(String uid, String authorId) async {
     if (!isReady || authorId.isEmpty) return false;
-    return (await _readDoc(_follows.doc(_favId(uid, authorId)))).exists;
+    return (await _readDoc(_follows.doc(_docId(uid, authorId)))).exists;
   }
 
   static Future<(int, int)> followCounts(String uid) async {
@@ -802,7 +804,7 @@ class RecipeService {
       DocumentSnapshot<Map<String, dynamic>> doc) {
     final data = doc.data() ?? <String, dynamic>{};
     String text(String key, [String fallback = '']) =>
-        data[key] is String ? data[key] as String : fallback;
+        switch (data[key]) { String value => value, _ => fallback };
     return {
       'id': doc.id,
       'recipeId': text('recipeId'),
@@ -847,7 +849,7 @@ class RecipeService {
       if (!profile.exists) {
         return const ServiceResult(ok: false, message: 'Profil pelapor tidak ditemukan.');
       }
-      await _reports.doc(_favId(reporterId, recipeId)).set({
+      await _reports.doc(_docId(reporterId, recipeId)).set({
         'recipeId': recipeId,
         'recipeTitle': title,
         'reporterId': reporterId,
