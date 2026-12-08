@@ -369,7 +369,7 @@ class _AdminRecipesScreenState extends State<AdminRecipesScreen> {
         const SizedBox(height: 14),
         TextField(
           controller: _searchCtrl,
-          onChanged: (val) => setState(() {}),
+          onChanged: (_) => setState(() {}),
           decoration: InputDecoration(
             prefixIcon: const Icon(Icons.search, size: 20),
             hintText: 'Cari nama resep, bahan, penulis...',
@@ -877,7 +877,7 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
 
         TextField(
           controller: _searchCtrl,
-          onChanged: (val) => setState(() {}),
+          onChanged: (_) => setState(() {}),
           decoration: const InputDecoration(
             prefixIcon: Icon(Icons.search, size: 20),
             hintText: 'Cari nama, email, role, atau ID...',
@@ -1110,7 +1110,6 @@ class AdminSettingsScreen extends StatefulWidget {
   final bool darkMode;
   final ValueChanged<bool> onToggleDarkMode;
   final VoidCallback onLogoutAdmin;
-  final ToastCallback? onShowToast;
 
   const AdminSettingsScreen({
     super.key,
@@ -1122,7 +1121,6 @@ class AdminSettingsScreen extends StatefulWidget {
     required this.darkMode,
     required this.onToggleDarkMode,
     required this.onLogoutAdmin,
-    this.onShowToast,
   });
 
   @override
@@ -1136,7 +1134,6 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
     return ListView(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
       children: [
-        // Profile Card
         Container(
           padding: const EdgeInsets.all(18),
           decoration: BoxDecoration(

@@ -34,12 +34,8 @@ class DapurKitaApp extends StatefulWidget {
 class _DapurKitaAppState extends State<DapurKitaApp> {
   late bool _darkMode = widget.initialDarkMode;
 
-  /// Bingkai layar terakhir sebelum tema berganti.
-  ///
-  /// Tema diganti seketika (satu frame), lalu bingkai lama dipudarkan di atas
-  /// UI baru. Lebih murah daripada me-lerp ThemeData: tidak ada widget yang
-  /// dibangun ulang per frame, hanya satu layer gambar dengan opacity — dan
-  /// itulah yang membuat transisinya tidak tersendat di perangkat lambat.
+  /// Bingkai layar sebelum tema berganti, dipudarkan di atas UI baru.
+  /// Lebih murah daripada me-lerp ThemeData: satu layer gambar, tanpa rebuild.
   final GlobalKey _frameKey = GlobalKey();
   ui.Image? _oldFrame;
   int _fadeToken = 0;
@@ -57,7 +53,7 @@ class _DapurKitaAppState extends State<DapurKitaApp> {
     // Preferensi tampilan per perangkat; kegagalan simpan tidak menghalangi UI.
     SharedPreferences.getInstance()
         .then((prefs) => prefs.setBool(_darkModeKey, value))
-        .catchError((_) => false);
+        .ignore();
   }
 
   /// Salinan bingkai layar saat ini, atau null bila animasi dimatikan OS.
@@ -79,10 +75,10 @@ class _DapurKitaAppState extends State<DapurKitaApp> {
     }
   }
 
-  void _clearOldFrame(int token) {
+  void _clearOldFrame() {
     // Tunggu bingkai berikutnya: gambar masih dipakai frame yang sedang dicat.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || token != _fadeToken) return;
+      if (!mounted) return;
       final frame = _oldFrame;
       setState(() => _oldFrame = null);
       _disposeAfterFrame(frame);
@@ -105,10 +101,8 @@ class _DapurKitaAppState extends State<DapurKitaApp> {
     return MaterialApp(
       scrollBehavior: const MaterialScrollBehavior().copyWith(
         dragDevices: {
-          PointerDeviceKind.touch,
+          ...const MaterialScrollBehavior().dragDevices,
           PointerDeviceKind.mouse,
-          PointerDeviceKind.stylus,
-          PointerDeviceKind.trackpad,
         },
       ),
       title: 'Resep Oma — Komunitas Resep & Kuliner',
@@ -131,7 +125,7 @@ class _DapurKitaAppState extends State<DapurKitaApp> {
                   tween: Tween(begin: 1, end: 0),
                   duration: const Duration(milliseconds: 220),
                   curve: Curves.easeInOut,
-                  onEnd: () => _clearOldFrame(_fadeToken),
+                  onEnd: _clearOldFrame,
                   builder: (context, opacity, _) => Opacity(
                     opacity: opacity,
                     child: RawImage(image: frame, fit: BoxFit.fill),

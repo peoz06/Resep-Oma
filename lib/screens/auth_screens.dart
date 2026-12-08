@@ -112,7 +112,6 @@ class _LoginScreenState extends State<LoginScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // Top Back to Guest option
               if (widget.onBackToGuest != null)
                 Align(
                   alignment: Alignment.centerLeft,
@@ -129,7 +128,6 @@ class _LoginScreenState extends State<LoginScreen> {
                 ),
               const SizedBox(height: 8),
 
-              // Logo Lockup
               Center(
                 child: Stack(
                   clipBehavior: Clip.none,
@@ -175,7 +173,6 @@ class _LoginScreenState extends State<LoginScreen> {
               ),
               const SizedBox(height: 24),
 
-              // Card
               Container(
                 padding: const EdgeInsets.all(22),
                 decoration: BoxDecoration(
@@ -444,7 +441,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // Top Back to Guest option
               if (widget.onBackToGuest != null)
                 Align(
                   alignment: Alignment.centerLeft,

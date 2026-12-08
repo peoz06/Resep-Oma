@@ -8,7 +8,6 @@ class FavoritScreen extends StatefulWidget {
   final List<Recipe> recipes;
   final ValueChanged<Recipe> onSelectRecipe;
   final ValueChanged<String> onToggleFavorite;
-  final ToastCallback? onShowToast;
   final VoidCallback? onLoadMore;
   final bool loadingMore;
   final String? userId;
@@ -23,7 +22,6 @@ class FavoritScreen extends StatefulWidget {
     required this.recipes,
     required this.onSelectRecipe,
     required this.onToggleFavorite,
-    this.onShowToast,
     this.onLoadMore,
     this.loadingMore = false,
     this.userId,
@@ -82,7 +80,6 @@ class _FavoritScreenState extends State<FavoritScreen> {
     final header = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // Header halaman: judul + notifikasi + avatar
         PageHeader(
           title: 'Favorit',
           userId: widget.userId,
@@ -91,7 +88,6 @@ class _FavoritScreenState extends State<FavoritScreen> {
         ),
         const SizedBox(height: 20),
 
-        // Header
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
@@ -118,7 +114,6 @@ class _FavoritScreenState extends State<FavoritScreen> {
         ),
         const SizedBox(height: 18),
 
-        // Search Field
         Row(
           children: [
             Expanded(
@@ -136,7 +131,7 @@ class _FavoritScreenState extends State<FavoritScreen> {
                     Expanded(
                       child: TextField(
                         controller: _searchController,
-                        onChanged: (val) => setState(() {}),
+                        onChanged: (_) => setState(() {}),
                         style: TextStyle(fontSize: 14, color: colors.onSurface),
                         decoration: InputDecoration(
                           hintText: 'Cari di resep favorit...',
@@ -171,7 +166,6 @@ class _FavoritScreenState extends State<FavoritScreen> {
         ),
         const SizedBox(height: 14),
 
-        // Filter Chips Row
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           clipBehavior: Clip.none,
@@ -205,7 +199,6 @@ class _FavoritScreenState extends State<FavoritScreen> {
         ),
         const SizedBox(height: 16),
 
-        // Count & Sort Selector
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [

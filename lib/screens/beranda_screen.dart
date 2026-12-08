@@ -67,7 +67,6 @@ class _BerandaScreenState extends State<BerandaScreen> {
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
         children: [
-        // Header halaman: judul + notifikasi + avatar
         PageHeader(
           title: 'Beranda',
           userId: widget.userId,
@@ -76,7 +75,6 @@ class _BerandaScreenState extends State<BerandaScreen> {
         ),
         const SizedBox(height: 12),
 
-        // Sapaan + tombol cari (judul, lonceng, dan avatar ada di PageHeader)
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
@@ -118,7 +116,6 @@ class _BerandaScreenState extends State<BerandaScreen> {
         ),
         const SizedBox(height: 24),
 
-        // Section 1: Resep Terbaru
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
@@ -160,7 +157,6 @@ class _BerandaScreenState extends State<BerandaScreen> {
         ),
         const SizedBox(height: 12),
 
-        // Carousel of Recommended Cards
         if (recommended.isEmpty)
           _buildEmptySection(context, 'Belum ada resep terbaru saat ini.')
         else
@@ -179,7 +175,6 @@ class _BerandaScreenState extends State<BerandaScreen> {
           ),
         const SizedBox(height: 28),
 
-        // Section 2: Kategori
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
@@ -239,7 +234,6 @@ class _BerandaScreenState extends State<BerandaScreen> {
         ),
         const SizedBox(height: 20),
 
-        // Section 3: Popular Recipe Showcase
         if (showcase.isEmpty)
           _buildEmptySection(
               context, 'Belum ada resep pada kategori $_selectedCategory.')
@@ -259,7 +253,6 @@ class _BerandaScreenState extends State<BerandaScreen> {
           ),
         const SizedBox(height: 24),
 
-        // Cari resep berdasarkan bahan.
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
@@ -366,7 +359,6 @@ class _BerandaScreenState extends State<BerandaScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            // Top Favorite Toggle
             Align(
               alignment: Alignment.topRight,
               child: IconButton(
@@ -395,7 +387,6 @@ class _BerandaScreenState extends State<BerandaScreen> {
               ),
             ),
 
-            // Circular Food Plate
             Center(
               child: Container(
                 width: 126,
@@ -426,7 +417,6 @@ class _BerandaScreenState extends State<BerandaScreen> {
               ),
             ),
 
-            // Meta Info
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
