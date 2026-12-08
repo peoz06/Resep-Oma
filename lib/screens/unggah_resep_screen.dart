@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import '../models/recipe_model.dart';
@@ -14,7 +16,12 @@ class UnggahResepScreen extends StatefulWidget {
   final String? userId;
   final String? userAvatar;
   final VoidCallback? onOpenProfile;
+<<<<<<< Updated upstream
   final ToastCallback? onShowToast;
+=======
+  final ValueChanged<String>? onShowToast;
+  final ValueChanged<bool>? onUnsavedChangesChanged;
+>>>>>>> Stashed changes
 
   const UnggahResepScreen({
     super.key,
@@ -24,6 +31,7 @@ class UnggahResepScreen extends StatefulWidget {
     this.userAvatar,
     this.onOpenProfile,
     this.onShowToast,
+    this.onUnsavedChangesChanged,
   });
 
   @override
@@ -55,12 +63,32 @@ class _UnggahResepScreenState extends State<UnggahResepScreen> {
 
   bool _isPublishing = false;
   Object? _draftVersion;
+  late String _initialFormSignature;
+  bool? _lastReportedUnsavedChanges;
+
+  String get _formSignature => jsonEncode({
+        'title': _titleController.text,
+        'description': _descController.text,
+        'time': _timeController.text,
+        'servings': _servingsController.text,
+        'difficulty': _difficulty,
+        'category': _selectedCategory,
+        'heroPhoto': _heroPhoto,
+        'subPhotos': _subPhotos,
+        'ingredients': _ingredients
+            .map((item) => [item.name, item.amount])
+            .toList(),
+        'steps': _steps.map((step) => [step.title, step.description]).toList(),
+      });
+
+  bool get _hasUnsavedChanges => _formSignature != _initialFormSignature;
 
   @override
   void initState() {
     super.initState();
     final recipe = widget.recipe;
     if (recipe == null) {
+      _initialFormSignature = _formSignature;
       _restoreDraft();
       return;
     }
@@ -84,6 +112,7 @@ class _UnggahResepScreenState extends State<UnggahResepScreen> {
     _steps
       ..clear()
       ..addAll(recipe.steps);
+    _initialFormSignature = _formSignature;
   }
 
   Future<void> _restoreDraft() async {
@@ -124,6 +153,7 @@ class _UnggahResepScreenState extends State<UnggahResepScreen> {
               Map<String, dynamic>.from(steps[i] as Map), fallbackId: 'step-$i'));
         }
         _draftVersion = RecipeService.draftVersion(draft);
+        _initialFormSignature = _formSignature;
       });
     } catch (_) {
       if (mounted) widget.onShowToast?.call('Draf belum dapat dimuat.', error: true);
@@ -546,6 +576,15 @@ class _UnggahResepScreenState extends State<UnggahResepScreen> {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
+    final hasUnsavedChanges = _hasUnsavedChanges;
+    if (_lastReportedUnsavedChanges != hasUnsavedChanges) {
+      _lastReportedUnsavedChanges = hasUnsavedChanges;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          widget.onUnsavedChangesChanged?.call(hasUnsavedChanges);
+        }
+      });
+    }
     final form = ListView(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
       children: [
@@ -848,6 +887,7 @@ class _UnggahResepScreenState extends State<UnggahResepScreen> {
               TextField(
                 controller: _descController,
                 maxLines: 3,
+                onChanged: (_) => setState(() {}),
                 decoration: const InputDecoration(
                   hintText:
                       'Ceritakan keistimewaan rasa atau momen yang pas untuk resep ini...',
@@ -1250,12 +1290,67 @@ class _UnggahResepScreenState extends State<UnggahResepScreen> {
                 ),
         ),
         if (widget.recipe == null) ...[
-          const SizedBox(height: 8),
-          OutlinedButton.icon(
+          const SizedBox(height: 12),
+          OutlinedButton(
             onPressed: _isPublishing ? null : _saveDraft,
-            icon: const Icon(Icons.save_outlined),
-            label:
-                const Text('Simpan draf (1 per akun; foto perlu dipilih lagi)'),
+            style: OutlinedButton.styleFrom(
+              alignment: Alignment.centerLeft,
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 13),
+              backgroundColor: colors.surfaceContainerLowest,
+              foregroundColor: colors.primary,
+              side: BorderSide(color: colors.primary.withValues(alpha: 0.35)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(18),
+              ),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 42,
+                  height: 42,
+                  decoration: BoxDecoration(
+                    color: context.primaryBadgeBg,
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: _isPublishing
+                      ? Padding(
+                          padding: const EdgeInsets.all(11),
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: colors.primary,
+                          ),
+                        )
+                      : Icon(Icons.save_outlined, color: context.primaryBadgeFg),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        'Simpan sebagai draf',
+                        style: TextStyle(
+                          color: colors.onSurface,
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        'Satu draf per akun · Foto perlu dipilih ulang',
+                        style: TextStyle(
+                          color: colors.onSurfaceVariant,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Icon(Icons.chevron_right, color: colors.secondary),
+              ],
+            ),
           ),
         ],
         const SizedBox(height: 20),
@@ -1283,6 +1378,7 @@ class _UnggahResepScreenState extends State<UnggahResepScreen> {
             TextField(
               controller: ctrl,
               textAlign: TextAlign.center,
+              onChanged: (_) => setState(() {}),
               style: TextStyle(
                   fontWeight: FontWeight.bold,
                   fontSize: 13,

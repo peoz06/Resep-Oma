@@ -51,6 +51,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
 
   bool _loadingRecipes = true;
   Recipe? _editingRecipe;
+  bool _uploadHasUnsavedChanges = false;
 
   // User Mode Index: 0: Beranda, 1: Eksplor, 2: Unggah, 3: Favorit, 4: Profil
   int _userNavIndex = 0;
@@ -290,13 +291,39 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
   bool get _showsPersonalRecipes => _isLoggedIn && _currentMode == AppMode.user &&
       (_userNavIndex == 3 || _userNavIndex == 4);
 
-  void _openUserTab(int index) {
+  Future<void> _openUserTab(int index, {bool confirmUploadLeave = true}) async {
     if (_currentMode == AppMode.user && index == _userNavIndex) return;
+    if (confirmUploadLeave && _currentMode == AppMode.user &&
+        _userNavIndex == 2 && index != 2 && _uploadHasUnsavedChanges) {
+      final leave = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Tinggalkan halaman unggah resep?'),
+          content: const Text(
+              'Apakah yakin ingin meninggalkan proses unggah atau edit resep?'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Tetap edit'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('Ya'),
+            ),
+          ],
+        ),
+      );
+      if (leave != true || !mounted) return;
+    }
     _personalRequest++;
     setState(() {
       _currentMode = AppMode.user;
       _userNavIndex = index;
+<<<<<<< Updated upstream
       _visitedTabs.add(index);
+=======
+      _uploadHasUnsavedChanges = false;
+>>>>>>> Stashed changes
       _personalRecipes = [];
       _nextPersonalDoc = null;
       _personalRecipesError = null;
@@ -304,6 +331,10 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
       _loadingMorePersonal = false;
     });
     if (_showsPersonalRecipes && !_loadingRecipes) _loadPersonalRecipes();
+  }
+
+  Future<void> _onUserNavTap(int index) async {
+    await _openUserTab(index);
   }
 
   Future<void> _loadPersonalRecipes({bool more = false}) async {
@@ -713,7 +744,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
 
   void _publishRecipe() {
     // Muat ulang dari database agar data terbaru tampil (termasuk kode resep).
-    _openUserTab(0);
+    _openUserTab(0, confirmUploadLeave: false);
     _loadRecipes();
   }
 
@@ -794,9 +825,131 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
         );
       }
     } else {
+<<<<<<< Updated upstream
       // IndexedStack menjaga state tiap tab: ketikan pencarian, posisi scroll,
       // dan isi form Unggah tidak hilang saat berpindah tab. Pembungkus Column
       // selalu ada agar IndexedStack tidak dibongkar-pasang saat ganti tab.
+=======
+      switch (_userNavIndex) {
+        case 0:
+          currentScreenWidget = BerandaScreen(
+            recipes: _recipes,
+            userName: _currentUserName,
+            userId: _currentUserId,
+            userAvatar: _currentUserAvatar,
+            onOpenProfile: () => _openUserTab(4),
+            onSelectRecipe: _selectRecipe,
+            onToggleFavorite: _toggleFavorite,
+            onNavigateToExplore: () => _openUserTab(1),
+          );
+          break;
+        case 1:
+          currentScreenWidget = EksplorScreen(
+            recipes: _recipes,
+            userId: _currentUserId,
+            userAvatar: _currentUserAvatar,
+            onOpenProfile: () => _openUserTab(4),
+            onSelectRecipe: _selectRecipe,
+            onToggleFavorite: _toggleFavorite,
+            onShowToast: _showToast,
+            onLoadMore: _recipePage?.next == null ? null : _loadMoreRecipes,
+            loadingMore: _loadingMoreRecipes,
+          );
+          break;
+        case 2:
+          currentScreenWidget = UnggahResepScreen(
+            key: ValueKey(_editingRecipe?.id),
+            recipe: _editingRecipe,
+            onPublishRecipe: _publishRecipe,
+            userId: _currentUserId,
+            userAvatar: _currentUserAvatar,
+            onOpenProfile: () => _openUserTab(4),
+            onShowToast: _showToast,
+            onUnsavedChangesChanged: (hasChanges) {
+              if (_uploadHasUnsavedChanges != hasChanges) {
+                setState(() => _uploadHasUnsavedChanges = hasChanges);
+              }
+            },
+          );
+          break;
+        case 3:
+          currentScreenWidget = FavoritScreen(
+            recipes: _personalRecipes,
+            userId: _currentUserId,
+            userAvatar: _currentUserAvatar,
+            onOpenProfile: () => _openUserTab(4),
+            onSelectRecipe: _selectRecipe,
+            onToggleFavorite: _toggleFavorite,
+            onShowToast: _showToast,
+            onLoadMore: _nextPersonalDoc == null
+                ? null
+                : () => _loadPersonalRecipes(more: true),
+            loadingMore: _loadingMorePersonal,
+          );
+          break;
+        case 4:
+        default:
+          currentScreenWidget = ProfilScreen(
+            recipes: _personalRecipes,
+            isLoggedIn: _isLoggedIn,
+            isAdmin: _currentUserRole == 'admin',
+            userId: _currentUserId,
+            userName: _currentUserName,
+            userEmail: _currentUserEmail,
+            userAvatar: _currentUserAvatar,
+            darkMode: widget.darkMode,
+            onToggleDarkMode: widget.onToggleDarkMode,
+            onSelectRecipe: _selectRecipe,
+            onDeleteRecipe: _deleteRecipe,
+            onLoadMore: _nextPersonalDoc == null
+                ? null
+                : () => _loadPersonalRecipes(more: true),
+            loadingMore: _loadingMorePersonal,
+            onEditRecipe: (recipe) {
+              if (!_isLoggedIn || !recipe.isMyRecipe || _offlineMode) {
+                _showToast(
+                    'Hanya resep milik Anda di database yang bisa diedit.');
+                return;
+              }
+              setState(() {
+                _editingRecipe = recipe;
+                _userNavIndex = 2;
+              });
+            },
+            onNavigateToUpload: _onTapUpload,
+            onNavigateToFavorites: () => _openUserTab(3),
+            onNavigateToAdmin: () {
+              if (_currentUserRole != 'admin') {
+                _showToast('Halaman admin hanya untuk akun dengan role Admin.');
+                return;
+              }
+              setState(() {
+                _currentMode = AppMode.admin;
+                _adminNavIndex = 0;
+              });
+              _loadRecipes();
+            },
+            onLogout: _confirmLogout,
+            onUpdateProfile: (name, email, updated) {
+              setState(() {
+                if (updated != null) _applyUser(updated);
+                _currentUserName = name;
+                _currentUserEmail = email;
+              });
+            },
+            onLogin: () => setState(() {
+              _pendingUploadAfterLogin = false;
+              _currentMode = AppMode.auth;
+              _authScreen = 'login';
+            }),
+            onShowToast: _showToast,
+          );
+          break;
+      }
+    }
+
+    if (_showsPersonalRecipes) {
+>>>>>>> Stashed changes
       currentScreenWidget = Column(
         children: [
           if (_showsPersonalRecipes && _loadingPersonalRecipes)
@@ -824,7 +977,16 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
       );
     }
 
-    final mobileAppShell = Scaffold(
+    final mobileAppShell = PopScope<Object?>(
+      canPop: _currentMode != AppMode.user || _userNavIndex != 2 ||
+          !_uploadHasUnsavedChanges,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop && _currentMode == AppMode.user && _userNavIndex == 2 &&
+            _uploadHasUnsavedChanges) {
+          _openUserTab(0);
+        }
+      },
+      child: Scaffold(
       body: Stack(
         children: [
           SafeArea(
@@ -928,6 +1090,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
         ],
       ),
       bottomNavigationBar: _buildBottomNav(),
+      ),
     );
 
     if (!isDesktopOrTablet) {
@@ -1182,7 +1345,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     final active = _userNavIndex == index;
     final colors = context.colors;
     return InkWell(
-      onTap: () => _openUserTab(index),
+      onTap: () => _onUserNavTap(index),
       borderRadius: BorderRadius.circular(16),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
