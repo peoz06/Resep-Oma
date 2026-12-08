@@ -662,6 +662,16 @@ class RecipeService {
     }
   }
 
+  /// true bila [uid] sudah menandai recook resep ini.
+  static Future<bool> hasRecooked(String uid, String recipeId) async {
+    if (!isReady || uid.isEmpty) return false;
+    try {
+      return (await _readDoc(_recooks.doc(_docId(uid, recipeId)))).exists;
+    } catch (_) {
+      return false;
+    }
+  }
+
   static Future<List<Map<String, dynamic>>> fetchComments(String recipeId) async {
     if (!isReady) return const [];
     // shortcut: hanya 20 ulasan terbaru; tambahkan pagination jika riwayat lengkap diperlukan.

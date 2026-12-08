@@ -183,7 +183,6 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     setState(() {
       if (!silent) _loadingRecipes = true;
       _loadingMoreRecipes = false;
-      _recipePage = null;
     });
 
     if (!FirebaseService.isReady) {
@@ -194,6 +193,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
             .toList();
         _offlineMode = true;
         _recipesError = null;
+        _recipePage = null;
         _loadingRecipes = false;
       });
       _showToast(

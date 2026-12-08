@@ -261,6 +261,51 @@ class Recipe {
   }
 }
 
+/// Lima kategori resmi aplikasi. Data lama dan data contoh memakai label
+/// campur (Japanese, Western Food, Asian Fusion), jadi dibaca lewat [canonical].
+class RecipeCategory {
+  static const asianFood = 'Asian Food';
+  static const western = 'Western';
+  static const healthyDiet = 'Healthy Diet';
+  static const dessert = 'Dessert';
+  static const nusantara = 'Nusantara';
+
+  static const all = [asianFood, western, healthyDiet, dessert, nusantara];
+
+  static String canonical(String raw) {
+    final value = raw.toLowerCase().trim();
+    if (value.isEmpty) return raw;
+    if (value.contains('nusantara') || value.contains('indonesia')) {
+      return nusantara;
+    }
+    if (value.contains('healthy') ||
+        value.contains('diet') ||
+        value.contains('salad')) {
+      return healthyDiet;
+    }
+    if (value.contains('dessert') ||
+        value.contains('cake') ||
+        value.contains('kue') ||
+        value.contains('manis')) {
+      return dessert;
+    }
+    if (value.contains('western') ||
+        value.contains('pasta') ||
+        value.contains('pizza')) {
+      return western;
+    }
+    if (value.contains('asian') ||
+        value.contains('japanese') ||
+        value.contains('jepang') ||
+        value.contains('fusion') ||
+        value.contains('chinese') ||
+        value.contains('korean')) {
+      return asianFood;
+    }
+    return raw.trim();
+  }
+}
+
 class AdminUser {
   final String id;
   final String code;
@@ -476,8 +521,8 @@ class MockData {
         title: 'Salmon Poke',
         description:
             'Semangkuk kesegaran salmon sashimi pilihan dengan saus ponzu wijen, alpukat matang, edamame, dan acar jahe.',
-        category: 'Japanese',
-        filterKey: 'asian healthy',
+        category: 'Healthy Diet',
+        filterKey: 'healthy',
         author: 'Maya Lin',
         authorAvatar: MockImages.chefKenjiAvatar,
         verified: false,
@@ -623,8 +668,8 @@ class MockData {
         title: 'Ayam Bakar Madu Pedas',
         description:
             'Ayam panggang bumbu rempah Nusantara dengan olesan madu hutan dan cabai merah yang terkaramelisasi sempurna.',
-        category: 'Asian Food',
-        filterKey: 'asian',
+        category: 'Nusantara',
+        filterKey: 'nusantara',
         author: 'Budi Santoso',
         authorAvatar: MockImages.budiSantosoAvatar,
         verified: true,

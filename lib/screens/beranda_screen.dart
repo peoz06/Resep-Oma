@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import '../models/recipe_model.dart';
 import '../theme/app_theme.dart';
-import '../widgets/ai_fridge_sheet.dart';
 import '../widgets/app_cached_image.dart';
 import '../widgets/page_header.dart';
 
@@ -252,71 +251,6 @@ class _BerandaScreenState extends State<BerandaScreen> {
             ),
           ),
         const SizedBox(height: 24),
-
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: colors.surfaceContainerLow,
-            borderRadius: BorderRadius.circular(24),
-          ),
-          child: Row(
-            children: [
-              Container(
-                width: 44,
-                height: 44,
-                decoration: const BoxDecoration(
-                  color: AppColors.primary,
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(Icons.kitchen_outlined,
-                    color: Colors.white, size: 22),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Bingung mau masak apa?',
-                      style: Theme.of(context)
-                          .textTheme
-                          .headlineSmall
-                          ?.copyWith(fontSize: 14),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      'Cari resep dari bahan di kulkasmu.',
-                      style: TextStyle(
-                          color: colors.onSurfaceVariant, fontSize: 12),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              ElevatedButton(
-                onPressed: () => AiFridgeSheet.show(
-                  context,
-                  recipes: widget.recipes,
-                  onSelectRecipe: widget.onSelectRecipe,
-                ),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.primaryContainer,
-                  foregroundColor: Colors.white,
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                ),
-                child: const Text(
-                  'Cocokkan bahan',
-                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 20),
       ],
       ),
     );
