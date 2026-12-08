@@ -50,6 +50,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
 
   bool _loadingRecipes = true;
   Recipe? _editingRecipe;
+  bool _uploadHasUnsavedChanges = false;
 
   // User Mode Index: 0: Beranda, 1: Eksplor, 2: Unggah, 3: Favorit, 4: Profil
   int _userNavIndex = 0;
@@ -289,13 +290,36 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
   bool get _showsPersonalRecipes => _isLoggedIn && _currentMode == AppMode.user &&
       (_userNavIndex == 3 || _userNavIndex == 4);
 
-  void _openUserTab(int index) {
+  Future<void> _openUserTab(int index, {bool confirmUploadLeave = true}) async {
     if (_currentMode == AppMode.user && index == _userNavIndex) return;
+    if (confirmUploadLeave && _currentMode == AppMode.user &&
+        _userNavIndex == 2 && index != 2 && _uploadHasUnsavedChanges) {
+      final leave = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Tinggalkan halaman unggah resep?'),
+          content: const Text(
+              'Apakah yakin ingin meninggalkan proses unggah atau edit resep?'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Tetap edit'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('Ya'),
+            ),
+          ],
+        ),
+      );
+      if (leave != true || !mounted) return;
+    }
     _personalRequest++;
     setState(() {
       _currentMode = AppMode.user;
       _userNavIndex = index;
       _visitedTabs.add(index);
+      _uploadHasUnsavedChanges = false;
       _personalRecipes = [];
       _nextPersonalDoc = null;
       _personalRecipesError = null;
@@ -303,6 +327,10 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
       _loadingMorePersonal = false;
     });
     if (_showsPersonalRecipes && !_loadingRecipes) _loadPersonalRecipes();
+  }
+
+  Future<void> _onUserNavTap(int index) async {
+    await _openUserTab(index);
   }
 
   Future<void> _loadPersonalRecipes({bool more = false}) async {
@@ -712,7 +740,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
 
   void _publishRecipe() {
     // Muat ulang dari database agar data terbaru tampil (termasuk kode resep).
-    _openUserTab(0);
+    _openUserTab(0, confirmUploadLeave: false);
     _loadRecipes();
   }
 
@@ -822,7 +850,16 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
       );
     }
 
-    final mobileAppShell = Scaffold(
+    final mobileAppShell = PopScope<Object?>(
+      canPop: _currentMode != AppMode.user || _userNavIndex != 2 ||
+          !_uploadHasUnsavedChanges,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop && _currentMode == AppMode.user && _userNavIndex == 2 &&
+            _uploadHasUnsavedChanges) {
+          _openUserTab(0);
+        }
+      },
+      child: Scaffold(
       body: Stack(
         children: [
           SafeArea(
@@ -925,6 +962,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
         ],
       ),
       bottomNavigationBar: _buildBottomNav(),
+      ),
     );
 
     if (!isDesktopOrTablet) {
@@ -991,6 +1029,11 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
           userAvatar: _currentUserAvatar,
           onOpenProfile: () => _openUserTab(4),
           onShowToast: _showToast,
+          onUnsavedChangesChanged: (hasChanges) {
+            if (_uploadHasUnsavedChanges != hasChanges) {
+              setState(() => _uploadHasUnsavedChanges = hasChanges);
+            }
+          },
         );
       case 3:
         return FavoritScreen(
@@ -1175,7 +1218,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     final active = _userNavIndex == index;
     final colors = context.colors;
     return InkWell(
-      onTap: () => _openUserTab(index),
+      onTap: () => _onUserNavTap(index),
       borderRadius: BorderRadius.circular(16),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
