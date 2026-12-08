@@ -22,8 +22,6 @@ class FirebaseService {
     try {
       // Opsi diambil otomatis dari google-services.json (Android) /
       // GoogleService-Info.plist (iOS) yang dibuat oleh `flutterfire configure`.
-      // Bila Anda ingin eksplisit, ganti menjadi:
-      //   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
       //
       // Batas waktu dipasang agar aplikasi tidak tersangkut bila platform
       // host tidak merespons (mis. saat unit test / lingkungan tanpa plugin).

@@ -211,8 +211,19 @@ class _UnggahResepScreenState extends State<UnggahResepScreen> {
     }
     final file = await StorageService.pickImage(source: source);
     if (file == null || !mounted) return;
-    setState(() => _subPhotos = [..._subPhotos, file.path]);
-    widget.onShowToast?.call('Foto pendamping resep diperbarui');
+    // Foto pertama mengisi slot utama agar validasi unggah tidak menolak
+    // padahal pengguna sudah memilih foto.
+    final asHero = _heroPhoto.isEmpty;
+    setState(() {
+      if (asHero) {
+        _heroPhoto = file.path;
+      } else {
+        _subPhotos = [..._subPhotos, file.path];
+      }
+    });
+    widget.onShowToast?.call(asHero
+        ? 'Foto utama resep berhasil diperbarui'
+        : 'Foto pendamping resep diperbarui');
   }
 
   Future<ImageSource?> _showImageSourceSheet() {
@@ -221,49 +232,52 @@ class _UnggahResepScreenState extends State<UnggahResepScreen> {
       backgroundColor: Colors.transparent,
       builder: (context) {
         final colors = context.colors;
-        return Container(
-          padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
-          decoration: BoxDecoration(
-            color: colors.surfaceContainerLowest,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-          ),
-          child: SafeArea(
-            top: false,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  width: 40,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: colors.outline,
-                    borderRadius: BorderRadius.circular(2),
+        // Material, bukan Container berwarna: ListTile di dalam DecoratedBox
+        // memicu assertion dan menelan tap di build debug.
+        return Material(
+          color: colors.surfaceContainerLowest,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+          clipBehavior: Clip.antiAlias,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
+            child: SafeArea(
+              top: false,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: colors.outline,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
                   ),
-                ),
-                const SizedBox(height: 16),
-                Text(
-                  'Pilih Sumber Foto',
-                  style: Theme.of(context).textTheme.headlineSmall,
-                ),
-                const SizedBox(height: 8),
-                ListTile(
-                  leading: Icon(Icons.photo_library_outlined,
-                      color: colors.primary),
-                  title: const Text('Pilih dari Galeri'),
-                  onTap: () => Navigator.pop(context, ImageSource.gallery),
-                ),
-                ListTile(
-                  leading: Icon(Icons.photo_camera_outlined,
-                      color: colors.primary),
-                  title: const Text('Ambil dengan Kamera'),
-                  onTap: () => Navigator.pop(context, ImageSource.camera),
-                ),
-                TextButton(
-                  onPressed: () => Navigator.pop(context),
-                  child: Text('Batal',
-                      style: TextStyle(color: colors.secondary)),
-                ),
-              ],
+                  const SizedBox(height: 16),
+                  Text(
+                    'Pilih Sumber Foto',
+                    style: Theme.of(context).textTheme.headlineSmall,
+                  ),
+                  const SizedBox(height: 8),
+                  ListTile(
+                    leading: Icon(Icons.photo_library_outlined,
+                        color: colors.primary),
+                    title: const Text('Pilih dari Galeri'),
+                    onTap: () => Navigator.pop(context, ImageSource.gallery),
+                  ),
+                  ListTile(
+                    leading: Icon(Icons.photo_camera_outlined,
+                        color: colors.primary),
+                    title: const Text('Ambil dengan Kamera'),
+                    onTap: () => Navigator.pop(context, ImageSource.camera),
+                  ),
+                  TextButton(
+                    onPressed: () => Navigator.pop(context),
+                    child: Text('Batal',
+                        style: TextStyle(color: colors.secondary)),
+                  ),
+                ],
+              ),
             ),
           ),
         );
@@ -481,6 +495,8 @@ class _UnggahResepScreenState extends State<UnggahResepScreen> {
       // Simpan URL hasil upload agar percobaan ulang tidak mengunggah file yang sama.
       _heroPhoto = heroUrl;
       for (var i = 0; i < _subPhotos.length; i++) {
+        // Entri kosong (mis. sisa tukar foto utama) tidak boleh menggagalkan unggah.
+        if (_subPhotos[i].isEmpty) continue;
         final url = await _resolvePhoto(_subPhotos[i]);
         if (!mounted) return;
         _subPhotos[i] = url;
