@@ -2,7 +2,17 @@ node_modules/
 build/
 dist/
 coverage/
+.dart_tool/
+.flutter-plugins-dependencies
 .DS_Store
 *.log
 .env*
 !.env.example
+/supabase.local.json
+.idea/
+*.iml
+macos/Flutter/GeneratedPluginRegistrant.swift
+windows/flutter/generated_plugin_registrant.cc
+windows/flutter/generated_plugins.cmake
+panduan.md
+package.json

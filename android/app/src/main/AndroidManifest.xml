@@ -1,10 +1,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- Izin internet untuk koneksi ke API lokal (XAMPP) -->
+    <!-- Izin internet untuk Firebase Auth/Firestore dan Supabase Storage -->
     <uses-permission android:name="android.permission.INTERNET"/>
     <application
         android:label="Resep Oma"
         android:name="${applicationName}"
-        android:usesCleartextTraffic="true"
         android:icon="@mipmap/ic_launcher">
         <activity
             android:name=".MainActivity"

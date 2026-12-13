@@ -1,0 +1,378 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      // Sesi anonymous tetap tamu; token tersebut tidak memberi akses ke koleksi privat.
+      return request.auth != null
+        && request.auth.token.get('firebase', {}).get('sign_in_provider', '') != 'anonymous';
+    }
+
+    function activeUser() {
+      return signedIn()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        // Akun lama tanpa status tetap aktif; dokumen yang hilang tidak mendapat izin.
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('status', 'active') == 'active';
+    }
+
+    function admin() {
+      // Role dipercaya dari profil server; admin pertama harus diatur manual lewat Console.
+      return activeUser()
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('role', 'user') == 'admin';
+    }
+
+    function publicImage(value) {
+      return value is string && (value == '' || value.matches('https?://.+'));
+    }
+
+    function nullableImage(value) {
+      return value == null || publicImage(value);
+    }
+
+    function publicRecipe(data) {
+      // Whitelist ini bukan penyaring data pribadi di teks bebas, URL, atau isi nested.
+      return data.keys().hasOnly([
+        'code', 'title', 'description', 'category', 'filterKey', 'cookTime',
+        'servings', 'difficulty', 'image', 'images', 'authorId', 'authorName',
+        'authorAvatar', 'likesCount', 'recooksCount', 'reportedCount', 'verified',
+        'status', 'ingredients', 'steps', 'createdAt', 'updatedAt'
+      ])
+        && data.authorId is string && data.authorName is string
+        && data.title is string && data.title.size() > 0 && data.title.size() <= 60
+        && publicImage(data.image) && data.ingredients is list && data.steps is list
+        && data.get('code', '') is string
+        && data.get('description', '') is string
+        && data.get('category', '') is string
+        && data.get('filterKey', '') is string
+        && data.get('cookTime', '') is string
+        && data.get('servings', '') is string
+        && data.get('difficulty', '') is string
+        && data.get('status', 'published') is string
+        && data.get('images', []) is list
+        && nullableImage(data.get('authorAvatar', null))
+        && data.get('verified', false) is bool
+        && data.get('likesCount', 0) is int
+        && data.get('recooksCount', 0) is int;
+    }
+
+    // shortcut: 12 bahan dan 12 langkah agar validasi di bawah 1000 ekspresi; ubah skema jika perlu lebih.
+    function validIngredients(rows) {
+      let n = rows.size();
+      return n <= 12
+        && (n < 1 || (rows[0].name is string && rows[0].amount is string))
+        && (n < 2 || (rows[1].name is string && rows[1].amount is string))
+        && (n < 3 || (rows[2].name is string && rows[2].amount is string))
+        && (n < 4 || (rows[3].name is string && rows[3].amount is string))
+        && (n < 5 || (rows[4].name is string && rows[4].amount is string))
+        && (n < 6 || (rows[5].name is string && rows[5].amount is string))
+        && (n < 7 || (rows[6].name is string && rows[6].amount is string))
+        && (n < 8 || (rows[7].name is string && rows[7].amount is string))
+        && (n < 9 || (rows[8].name is string && rows[8].amount is string))
+        && (n < 10 || (rows[9].name is string && rows[9].amount is string))
+        && (n < 11 || (rows[10].name is string && rows[10].amount is string))
+        && (n < 12 || (rows[11].name is string && rows[11].amount is string));
+    }
+
+    function validSteps(rows) {
+      let n = rows.size();
+      return n <= 12
+        && (n < 1 || (rows[0].title is string && rows[0].description is string))
+        && (n < 2 || (rows[1].title is string && rows[1].description is string))
+        && (n < 3 || (rows[2].title is string && rows[2].description is string))
+        && (n < 4 || (rows[3].title is string && rows[3].description is string))
+        && (n < 5 || (rows[4].title is string && rows[4].description is string))
+        && (n < 6 || (rows[5].title is string && rows[5].description is string))
+        && (n < 7 || (rows[6].title is string && rows[6].description is string))
+        && (n < 8 || (rows[7].title is string && rows[7].description is string))
+        && (n < 9 || (rows[8].title is string && rows[8].description is string))
+        && (n < 10 || (rows[9].title is string && rows[9].description is string))
+        && (n < 11 || (rows[10].title is string && rows[10].description is string))
+        && (n < 12 || (rows[11].title is string && rows[11].description is string));
+    }
+
+    function validGallery(images) {
+      return images.size() <= 2
+        && (images.size() < 1 || publicImage(images[0]))
+        && (images.size() < 2 || publicImage(images[1]));
+    }
+
+    function validRecipeEdit(before, after) {
+      let changed = after.diff(before).affectedKeys();
+      return !changed.hasAny(['createdAt'])
+        && (!changed.hasAny(['ingredients']) || validIngredients(after.ingredients))
+        && (!changed.hasAny(['steps']) || validSteps(after.steps))
+        && (!changed.hasAny(['images']) || validGallery(after.get('images', [])));
+    }
+
+    function validProfile(data, before) {
+      let changed = data.diff(before).affectedKeys();
+      return (!changed.hasAny(['name']) || data.get('name', '') is string)
+        && (!changed.hasAny(['email']) || data.get('email', '') is string)
+        && (!changed.hasAny(['avatar']) || nullableImage(data.get('avatar', null)))
+        && (!changed.hasAny(['provider']) || data.get('provider', '') is string)
+        && (!changed.hasAny(['code']) || data.get('code', '') is string)
+        && (!changed.hasAny(['pending']) || data.get('pending', false) is bool)
+        && (!changed.hasAny(['createdAt']) || data.get('createdAt', request.time) is timestamp)
+        && (!changed.hasAny(['updatedAt']) || data.get('updatedAt', request.time) is timestamp);
+    }
+
+    function counterChange(recipeId, kind, delta) {
+      let eventId = request.auth.uid + '__' + recipeId;
+      let eventPath = kind == 'likes'
+        ? /databases/$(database)/documents/likes/$(eventId)
+        : /databases/$(database)/documents/recooks/$(eventId);
+      return activeUser()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([kind == 'likes' ? 'likesCount' : 'recooksCount'])
+        && (kind == 'likes' ? request.resource.data.likesCount : request.resource.data.recooksCount)
+          == resource.data.get(kind == 'likes' ? 'likesCount' : 'recooksCount', 0) + delta
+        && (delta == 1 ? !exists(eventPath) && existsAfter(eventPath)
+          : exists(eventPath) && !existsAfter(eventPath));
+    }
+
+    match /recipes/{recipeId} {
+      allow read: if true;
+      allow create: if activeUser()
+        && request.resource.data.authorId == request.auth.uid
+        && request.resource.data.authorName == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.name
+        && request.resource.data.verified == false
+        && request.resource.data.likesCount == 0
+        && request.resource.data.recooksCount == 0
+        && request.resource.data.createdAt == request.time
+        && publicRecipe(request.resource.data)
+        && validIngredients(request.resource.data.ingredients)
+        && validSteps(request.resource.data.steps)
+        && validGallery(request.resource.data.get('images', []));
+      allow update: if publicRecipe(request.resource.data)
+        && validRecipeEdit(resource.data, request.resource.data) && (
+        admin() || (
+          activeUser() && resource.data.authorId == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'title', 'description', 'category', 'filterKey', 'cookTime', 'servings',
+            'difficulty', 'image', 'images', 'ingredients', 'steps', 'updatedAt',
+            'verified'
+          ])
+          && request.resource.data.get('verified', false) == false
+        ) || counterChange(recipeId, 'likes', 1) || counterChange(recipeId, 'likes', -1)
+          || counterChange(recipeId, 'recooks', 1)
+          || (activeUser() && resource.data.authorId == request.auth.uid
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'authorName', 'authorAvatar', 'updatedAt'
+            ])
+            && request.resource.data.authorName == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.name
+            && request.resource.data.get('authorAvatar', null)
+              == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('avatar', null))
+      );
+      allow delete: if admin() || (activeUser() && resource.data.authorId == request.auth.uid);
+
+      match /comments/{commentId} {
+        allow read: if exists(/databases/$(database)/documents/recipes/$(recipeId));
+        allow create: if activeUser()
+          && commentId == request.auth.uid + '__' + recipeId
+          && exists(/databases/$(database)/documents/recipes/$(recipeId))
+          && request.resource.data.keys().hasOnly(['authorId', 'authorName', 'text', 'rating', 'createdAt'])
+          && request.resource.data.authorId == request.auth.uid
+          && request.resource.data.authorName is string
+          && request.resource.data.authorName == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.name
+          && request.resource.data.text is string
+          && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 500
+          && request.resource.data.rating is int
+          && request.resource.data.rating >= 1 && request.resource.data.rating <= 5
+          && request.resource.data.createdAt == request.time;
+        allow update: if activeUser() && resource.data.authorId == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['text', 'rating'])
+          && request.resource.data.text is string
+          && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 500
+          && request.resource.data.rating is int
+          && request.resource.data.rating >= 1 && request.resource.data.rating <= 5;
+        allow delete: if admin() || (activeUser() && resource.data.authorId == request.auth.uid);
+      }
+    }
+
+    match /users/{uid} {
+      allow read: if signedIn() && (request.auth.uid == uid || admin());
+      // Pemilik email boleh mencari catatan pending miliknya agar bisa dibersihkan
+      // setelah mendaftar; dokumen lain tetap tertutup.
+      allow list: if signedIn()
+        && resource.data.get('pending', false) == true
+        && resource.data.get('email', '') == request.auth.token.get('email', '');
+      allow create: if signedIn() && validProfile(request.resource.data, {})
+        && request.resource.data.keys().hasOnly([
+          'name', 'email', 'role', 'status', 'avatar', 'provider', 'code',
+          'pending', 'createdAt', 'updatedAt'
+        ]) && (
+          (request.auth.uid == uid && request.resource.data.role == 'user'
+            && request.resource.data.status == 'active'
+            && request.resource.data.get('pending', false) == false)
+          || (admin() && request.auth.uid != uid
+            && request.resource.data.role == 'user'
+            && request.resource.data.status == 'baru'
+            && request.resource.data.pending == true)
+        );
+      allow update: if signedIn() && validProfile(request.resource.data, resource.data) && (
+        (request.auth.uid == uid && activeUser()
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['name', 'email', 'avatar', 'updatedAt']))
+        || (admin() && request.auth.uid != uid
+          && request.resource.data.get('role', 'user') in ['user', 'creator', 'admin']
+          && request.resource.data.get('status', 'active') in ['active', 'suspended', 'banned', 'baru'])
+      );
+      // Tidak ada delete umum: status banned mempertahankan identitas dan riwayat
+      // moderasi. Satu-satunya pengecualian adalah catatan pending milik email sendiri.
+      allow delete: if signedIn()
+        && resource.data.get('pending', false) == true
+        && resource.data.get('email', '') == request.auth.token.get('email', '');
+    }
+
+    match /favorites/{favId} {
+      allow get: if signedIn() && (
+        !exists(/databases/$(database)/documents/favorites/$(favId))
+        || resource.data.uid == request.auth.uid
+      );
+      allow list: if signedIn() && resource.data.uid == request.auth.uid;
+      allow create: if signedIn()
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.recipeId is string
+        && favId == request.auth.uid + '__' + request.resource.data.recipeId
+        && request.resource.data.keys().hasOnly(['uid', 'recipeId', 'createdAt']);
+      allow update: if signedIn() && resource.data.uid == request.auth.uid
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.recipeId == resource.data.recipeId
+        && request.resource.data.keys().hasOnly(['uid', 'recipeId', 'createdAt']);
+      allow delete: if signedIn() && resource.data.uid == request.auth.uid;
+    }
+
+    match /likes/{likeId} {
+      allow get: if signedIn() && (!exists(/databases/$(database)/documents/likes/$(likeId))
+        || resource.data.uid == request.auth.uid);
+      allow list: if signedIn() && resource.data.uid == request.auth.uid;
+      allow create: if activeUser()
+        && likeId == request.auth.uid + '__' + request.resource.data.recipeId
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['uid', 'recipeId', 'createdAt'])
+        && request.resource.data.createdAt == request.time
+        && exists(/databases/$(database)/documents/recipes/$(request.resource.data.recipeId))
+        && getAfter(/databases/$(database)/documents/recipes/$(request.resource.data.recipeId)).data.likesCount
+          == get(/databases/$(database)/documents/recipes/$(request.resource.data.recipeId)).data.get('likesCount', 0) + 1;
+      allow delete: if activeUser() && resource.data.uid == request.auth.uid
+        && getAfter(/databases/$(database)/documents/recipes/$(resource.data.recipeId)).data.likesCount
+          == get(/databases/$(database)/documents/recipes/$(resource.data.recipeId)).data.likesCount - 1;
+    }
+
+    match /recooks/{recookId} {
+      allow get: if signedIn() && (!exists(/databases/$(database)/documents/recooks/$(recookId))
+        || resource.data.uid == request.auth.uid);
+      allow list: if signedIn() && resource.data.uid == request.auth.uid;
+      allow create: if activeUser()
+        && recookId == request.auth.uid + '__' + request.resource.data.recipeId
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['uid', 'recipeId', 'createdAt'])
+        && request.resource.data.createdAt == request.time
+        && exists(/databases/$(database)/documents/recipes/$(request.resource.data.recipeId))
+        && getAfter(/databases/$(database)/documents/recipes/$(request.resource.data.recipeId)).data.recooksCount
+          == get(/databases/$(database)/documents/recipes/$(request.resource.data.recipeId)).data.get('recooksCount', 0) + 1;
+    }
+
+    match /follows/{followId} {
+      allow get: if signedIn() && (!exists(/databases/$(database)/documents/follows/$(followId))
+        || resource.data.followerId == request.auth.uid || resource.data.followingId == request.auth.uid);
+      allow list: if signedIn() && (resource.data.followerId == request.auth.uid
+        || resource.data.followingId == request.auth.uid);
+      allow create: if activeUser()
+        && request.resource.data.keys().hasOnly(['followerId', 'followingId', 'createdAt'])
+        && request.resource.data.followerId == request.auth.uid
+        && request.resource.data.followingId is string
+        && request.resource.data.followingId != request.auth.uid
+        && followId == request.auth.uid + '__' + request.resource.data.followingId
+        && request.resource.data.createdAt == request.time
+        && exists(/databases/$(database)/documents/users/$(request.resource.data.followingId))
+        && get(/databases/$(database)/documents/users/$(request.resource.data.followingId)).data.get('status', 'active') == 'active';
+      allow delete: if signedIn() && resource.data.followerId == request.auth.uid;
+    }
+
+    match /notifications/{notificationId} {
+      allow get: if signedIn() && (!exists(/databases/$(database)/documents/notifications/$(notificationId))
+        || resource.data.recipientId == request.auth.uid
+        || resource.data.actorId == request.auth.uid);
+      allow list: if signedIn() && resource.data.recipientId == request.auth.uid;
+      allow create: if activeUser()
+        && request.resource.data.keys().hasOnly([
+          'recipientId', 'actorId', 'recipeId', 'kind', 'eventId', 'title', 'seen', 'createdAt'
+        ])
+        && request.resource.data.actorId == request.auth.uid
+        && request.resource.data.recipientId != request.auth.uid
+        && request.resource.data.seen == false
+        && request.resource.data.createdAt == request.time
+        && exists(/databases/$(database)/documents/recipes/$(request.resource.data.recipeId))
+        && request.resource.data.recipientId == get(/databases/$(database)/documents/recipes/$(request.resource.data.recipeId)).data.authorId
+        && request.resource.data.title == get(/databases/$(database)/documents/recipes/$(request.resource.data.recipeId)).data.title
+        && (
+          (request.resource.data.kind == 'like'
+            && notificationId == 'like-' + request.auth.uid + '__' + request.resource.data.recipeId
+            && existsAfter(/databases/$(database)/documents/likes/$(request.auth.uid + '__' + request.resource.data.recipeId)))
+          || (request.resource.data.kind == 'recook'
+            && notificationId == 'recook-' + request.auth.uid + '__' + request.resource.data.recipeId
+            && existsAfter(/databases/$(database)/documents/recooks/$(request.auth.uid + '__' + request.resource.data.recipeId)))
+          || (request.resource.data.kind == 'comment'
+            && request.resource.data.eventId is string
+            && notificationId == 'comment-' + request.resource.data.eventId
+            && getAfter(/databases/$(database)/documents/recipes/$(request.resource.data.recipeId)/comments/$(request.resource.data.eventId)).data.authorId == request.auth.uid)
+        );
+      allow update: if signedIn() && resource.data.recipientId == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['seen'])
+        && request.resource.data.seen == true;
+      // Pelaku unlike boleh menghapus notifikasi like-nya sendiri, hanya bila like
+      // terkait sudah tidak ada lagi (dihapus dalam transaksi yang sama).
+      allow delete: if signedIn()
+        && resource.data.actorId == request.auth.uid
+        && resource.data.kind == 'like'
+        && !existsAfter(/databases/$(database)/documents/likes/$(request.auth.uid + '__' + resource.data.recipeId));
+    }
+
+    match /drafts/{uid} {
+      allow get, list: if signedIn() && request.auth.uid == uid;
+      allow create, update: if activeUser() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly([
+          'uid', 'title', 'description', 'category', 'cookTime',
+          'servings', 'difficulty', 'ingredients', 'steps', 'updatedAt', 'revision'
+        ])
+        && request.resource.data.uid == uid
+        && request.resource.data.title is string
+        && request.resource.data.title.size() > 0 && request.resource.data.title.size() <= 60
+        && request.resource.data.description is string
+        && request.resource.data.category is string
+        && request.resource.data.cookTime is string
+        && request.resource.data.servings is string
+        && request.resource.data.difficulty is string
+        && request.resource.data.ingredients is list
+        && request.resource.data.steps is list
+        && (!('revision' in request.resource.data)
+          || (request.resource.data.revision is string
+            && request.resource.data.revision.size() > 0
+            && request.resource.data.revision.size() <= 64))
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if activeUser() && request.auth.uid == uid;
+    }
+
+    match /reports/{reportId} {
+      allow create: if activeUser()
+        && request.resource.data.reporterId == request.auth.uid
+        && request.resource.data.reporterName is string
+        && request.resource.data.reporterName == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.name
+        && request.resource.data.recipeId is string
+        && reportId == request.auth.uid + '__' + request.resource.data.recipeId
+        && request.resource.data.recipeTitle is string
+        && request.resource.data.recipeTitle == get(/databases/$(database)/documents/recipes/$(request.resource.data.recipeId)).data.title
+        && request.resource.data.status == 'open'
+        && request.resource.data.reason is string && request.resource.data.reason.size() > 0
+        && request.resource.data.reason.size() <= 500
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.keys().hasOnly([
+          'recipeId', 'recipeTitle', 'reporterId', 'reporterName', 'reason', 'status', 'createdAt'
+        ]);
+      allow read, delete: if admin();
+      allow update: if admin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'resolvedAt'])
+        && request.resource.data.status == 'resolved'
+        && request.resource.data.resolvedAt == request.time;
+    }
+  }
+}

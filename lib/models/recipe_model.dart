@@ -1,3 +1,7 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+
+import 'user_model.dart';
+
 class Ingredient {
   final String id;
   final String name;
@@ -9,9 +13,10 @@ class Ingredient {
     required this.amount,
   });
 
-  factory Ingredient.fromDb(Map<String, dynamic> row) {
+  factory Ingredient.fromFirestore(Map<String, dynamic> row,
+      {String fallbackId = ''}) {
     return Ingredient(
-      id: row['id'].toString(),
+      id: row['id']?.toString() ?? fallbackId,
       name: (row['name'] ?? '') as String,
       amount: (row['amount'] ?? '') as String,
     );
@@ -37,9 +42,10 @@ class CookingStep {
     required this.description,
   });
 
-  factory CookingStep.fromDb(Map<String, dynamic> row) {
+  factory CookingStep.fromFirestore(Map<String, dynamic> row,
+      {String fallbackId = ''}) {
     return CookingStep(
-      id: row['id'].toString(),
+      id: row['id']?.toString() ?? fallbackId,
       title: (row['title'] ?? '') as String,
       description: (row['description'] ?? '') as String,
     );
@@ -62,10 +68,12 @@ class Recipe {
   final String category;
   final String filterKey;
   final String author;
+  final String authorId;
   final String? authorAvatar;
   final bool verified;
   final String likes;
   final int likesCount;
+  final int recooksCount;
   final String? recooks;
   final String time;
   final String servings;
@@ -73,9 +81,10 @@ class Recipe {
   final String image;
   final List<String>? secondaryImages;
   bool isFavorite;
+  final DateTime? favoritedAt;
+  bool isLiked;
   final bool isMyRecipe;
   final String publishedAgo;
-  final int? reportedCount;
   final List<Ingredient> ingredients;
   final List<CookingStep> steps;
 
@@ -87,10 +96,12 @@ class Recipe {
     required this.category,
     required this.filterKey,
     required this.author,
+    this.authorId = '',
     this.authorAvatar,
     this.verified = false,
     required this.likes,
     required this.likesCount,
+    this.recooksCount = 0,
     this.recooks,
     required this.time,
     required this.servings,
@@ -98,51 +109,88 @@ class Recipe {
     required this.image,
     this.secondaryImages,
     this.isFavorite = false,
+    this.favoritedAt,
+    this.isLiked = false,
     this.isMyRecipe = false,
     required this.publishedAgo,
-    this.reportedCount,
     required this.ingredients,
     required this.steps,
   });
 
-  /// Bangun objek Recipe dari baris JSON API (tabel MySQL `recipes`
-  /// yang sudah di-join dengan `users`).
-  factory Recipe.fromDb(
-    Map<String, dynamic> row, {
+  /// Bangun objek [Recipe] dari dokumen Firestore (`recipes/{id}`).
+  factory Recipe.fromFirestore(
+    String id,
+    Map<String, dynamic> data, {
     bool isFavorite = false,
-    int? currentUserId,
-    List<Ingredient>? ingredients,
-    List<CookingStep>? steps,
+    DateTime? favoritedAt,
+    bool isLiked = false,
+    String? currentUid,
   }) {
-    final authorId = (row['user_id'] ?? 0) as int;
+    final authorId = (data['authorId'] ?? '') as String;
+    final likesCount =
+        data['likesCount'] is num ? (data['likesCount'] as num).toInt() : 0;
+    final recooksCount =
+        data['recooksCount'] is num ? (data['recooksCount'] as num).toInt() : 0;
+    final category = (data['category'] ?? '') as String;
+
+    final rawIngredients = (data['ingredients'] as List?) ?? const [];
+    final rawSteps = (data['steps'] as List?) ?? const [];
+
     return Recipe(
-      id: row['id'].toString(),
-      code: (row['code'] ?? '') as String,
-      title: (row['title'] ?? '') as String,
-      description: (row['description'] ?? '') as String,
-      category: (row['category'] ?? '') as String,
-      filterKey: ((row['category'] ?? '') as String).toLowerCase(),
-      author: (row['author_name'] ?? 'Anonim') as String,
-      authorAvatar: row['author_avatar'] as String?,
-      verified: false,
-      likes: '${row['likes_count'] ?? 0}',
-      likesCount: (row['likes_count'] ?? 0) as int,
-      recooks: '${row['recooks_count'] ?? 0}',
-      time: (row['cook_time'] ?? '-') as String,
-      servings: (row['servings'] ?? '-') as String,
-      difficulty: (row['difficulty'] ?? 'Mudah') as String,
-      image: (row['image'] ?? '') as String,
+      id: id,
+      code: (data['code'] ?? '') as String,
+      title: (data['title'] ?? '') as String,
+      description: (data['description'] ?? '') as String,
+      category: category,
+      filterKey: category.toLowerCase(),
+      author: (data['authorName'] ?? 'Anonim') as String,
+      authorId: authorId,
+      authorAvatar: data['authorAvatar'] as String?,
+      verified: (data['verified'] ?? false) as bool,
+      likes: likesCount >= 1000
+          ? '${(likesCount / 1000).toStringAsFixed(1)}k'
+          : '$likesCount',
+      likesCount: likesCount,
+      recooksCount: recooksCount,
+      recooks: '$recooksCount recook',
+      time: (data['cookTime'] ?? '-') as String,
+      servings: (data['servings'] ?? '-') as String,
+      difficulty: (data['difficulty'] ?? 'Mudah') as String,
+      image: (data['image'] ?? '') as String,
+      secondaryImages:
+          (data['images'] as List?)?.map((e) => '$e').toList(growable: false),
       isFavorite: isFavorite,
-      isMyRecipe: currentUserId != null && authorId == currentUserId,
-      publishedAgo: Recipe._formatAgo(row['created_at']),
-      ingredients: ingredients ?? [],
-      steps: steps ?? [],
+      favoritedAt: favoritedAt,
+      isLiked: isLiked,
+      isMyRecipe:
+          currentUid != null && currentUid.isNotEmpty && authorId == currentUid,
+      publishedAgo: Recipe._formatAgo(data['createdAt']),
+      ingredients: [
+        for (var i = 0; i < rawIngredients.length; i++)
+          Ingredient.fromFirestore(
+            Map<String, dynamic>.from(rawIngredients[i] as Map),
+            fallbackId: 'ing-$i',
+          ),
+      ],
+      steps: [
+        for (var i = 0; i < rawSteps.length; i++)
+          CookingStep.fromFirestore(
+            Map<String, dynamic>.from(rawSteps[i] as Map),
+            fallbackId: 'step-$i',
+          ),
+      ],
     );
   }
 
   static String _formatAgo(dynamic createdAt) {
-    if (createdAt == null) return 'Baru saja';
-    final dt = DateTime.tryParse(createdAt.toString());
+    DateTime? dt;
+    if (createdAt is Timestamp) {
+      dt = createdAt.toDate();
+    } else if (createdAt is DateTime) {
+      dt = createdAt;
+    } else if (createdAt != null) {
+      dt = DateTime.tryParse(createdAt.toString());
+    }
     if (dt == null) return 'Baru saja';
     final diff = DateTime.now().difference(dt);
     if (diff.inMinutes < 1) return 'Baru saja';
@@ -162,10 +210,12 @@ class Recipe {
     String? category,
     String? filterKey,
     String? author,
+    String? authorId,
     String? authorAvatar,
     bool? verified,
     String? likes,
     int? likesCount,
+    int? recooksCount,
     String? recooks,
     String? time,
     String? servings,
@@ -173,9 +223,10 @@ class Recipe {
     String? image,
     List<String>? secondaryImages,
     bool? isFavorite,
+    DateTime? favoritedAt,
+    bool? isLiked,
     bool? isMyRecipe,
     String? publishedAgo,
-    int? reportedCount,
     List<Ingredient>? ingredients,
     List<CookingStep>? steps,
   }) {
@@ -187,10 +238,12 @@ class Recipe {
       category: category ?? this.category,
       filterKey: filterKey ?? this.filterKey,
       author: author ?? this.author,
+      authorId: authorId ?? this.authorId,
       authorAvatar: authorAvatar ?? this.authorAvatar,
       verified: verified ?? this.verified,
       likes: likes ?? this.likes,
       likesCount: likesCount ?? this.likesCount,
+      recooksCount: recooksCount ?? this.recooksCount,
       recooks: recooks ?? this.recooks,
       time: time ?? this.time,
       servings: servings ?? this.servings,
@@ -198,12 +251,58 @@ class Recipe {
       image: image ?? this.image,
       secondaryImages: secondaryImages ?? this.secondaryImages,
       isFavorite: isFavorite ?? this.isFavorite,
+      favoritedAt: isFavorite == false ? null : favoritedAt ?? this.favoritedAt,
+      isLiked: isLiked ?? this.isLiked,
       isMyRecipe: isMyRecipe ?? this.isMyRecipe,
       publishedAgo: publishedAgo ?? this.publishedAgo,
-      reportedCount: reportedCount ?? this.reportedCount,
       ingredients: ingredients ?? this.ingredients,
       steps: steps ?? this.steps,
     );
+  }
+}
+
+/// Lima kategori resmi aplikasi. Data lama dan data contoh memakai label
+/// campur (Japanese, Western Food, Asian Fusion), jadi dibaca lewat [canonical].
+class RecipeCategory {
+  static const asianFood = 'Asian Food';
+  static const western = 'Western';
+  static const healthyDiet = 'Healthy Diet';
+  static const dessert = 'Dessert';
+  static const nusantara = 'Nusantara';
+
+  static const all = [asianFood, western, healthyDiet, dessert, nusantara];
+
+  static String canonical(String raw) {
+    final value = raw.toLowerCase().trim();
+    if (value.isEmpty) return raw;
+    if (value.contains('nusantara') || value.contains('indonesia')) {
+      return nusantara;
+    }
+    if (value.contains('healthy') ||
+        value.contains('diet') ||
+        value.contains('salad')) {
+      return healthyDiet;
+    }
+    if (value.contains('dessert') ||
+        value.contains('cake') ||
+        value.contains('kue') ||
+        value.contains('manis')) {
+      return dessert;
+    }
+    if (value.contains('western') ||
+        value.contains('pasta') ||
+        value.contains('pizza')) {
+      return western;
+    }
+    if (value.contains('asian') ||
+        value.contains('japanese') ||
+        value.contains('jepang') ||
+        value.contains('fusion') ||
+        value.contains('chinese') ||
+        value.contains('korean')) {
+      return asianFood;
+    }
+    return raw.trim();
   }
 }
 
@@ -213,7 +312,7 @@ class AdminUser {
   final String name;
   final String email;
   final String avatar;
-  String status; // 'Aktif', 'Ditangguhkan', 'Baru'
+  String status; // 'Aktif', 'Ditangguhkan', 'Diblokir', 'Baru'
   final String role; // 'Kreator', 'Pengguna', 'Admin'
   final String registeredDate;
 
@@ -227,6 +326,40 @@ class AdminUser {
     required this.role,
     required this.registeredDate,
   });
+
+  /// Konversi profil Firestore ([AppUser]) ke tampilan admin.
+  factory AdminUser.fromAppUser(AppUser user) {
+    return AdminUser(
+      id: user.uid,
+      code: user.code,
+      name: user.name,
+      email: user.email,
+      avatar: user.avatar ?? '',
+      status: user.isPending && user.isActive ? 'Baru' : user.statusLabel,
+      role: user.roleLabel,
+      registeredDate: user.createdAt != null
+          ? AdminUser._formatDate(user.createdAt!)
+          : 'Baru saja',
+    );
+  }
+
+  static String _formatDate(DateTime dt) {
+    const bulan = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'Mei',
+      'Jun',
+      'Jul',
+      'Agu',
+      'Sep',
+      'Okt',
+      'Nov',
+      'Des'
+    ];
+    return '${dt.day} ${bulan[dt.month - 1]} ${dt.year}';
+  }
 }
 
 class MockImages {
@@ -291,7 +424,7 @@ class MockData {
         verified: true,
         likes: '1.5k',
         likesCount: 1500,
-        recooks: '920 recook',
+        recooks: '920 recook', recooksCount: 920,
         time: '40 Menit',
         servings: '3-4 Porsi',
         difficulty: 'Sedang',
@@ -300,10 +433,22 @@ class MockData {
         isMyRecipe: true,
         publishedAgo: '2 hari lalu',
         ingredients: [
-          Ingredient(id: '1', name: 'Beras Bulir Panjang & Santan Kental', amount: '350g beras + 200ml santan'),
-          Ingredient(id: '2', name: 'Ikan Bilis / Teri Medan & Kacang Tanah', amount: '100 gram'),
-          Ingredient(id: '3', name: 'Daun Pandan, Serai & Jahe Geprek', amount: '3 lbr pandan + 2 serai'),
-          Ingredient(id: '4', name: 'Sambal Tumis Bawang & Cabai Kering', amount: '150 gram'),
+          Ingredient(
+              id: '1',
+              name: 'Beras Bulir Panjang & Santan Kental',
+              amount: '350g beras + 200ml santan'),
+          Ingredient(
+              id: '2',
+              name: 'Ikan Bilis / Teri Medan & Kacang Tanah',
+              amount: '100 gram'),
+          Ingredient(
+              id: '3',
+              name: 'Daun Pandan, Serai & Jahe Geprek',
+              amount: '3 lbr pandan + 2 serai'),
+          Ingredient(
+              id: '4',
+              name: 'Sambal Tumis Bawang & Cabai Kering',
+              amount: '150 gram'),
         ],
         steps: [
           CookingStep(
@@ -333,7 +478,7 @@ class MockData {
         verified: true,
         likes: '2.1k',
         likesCount: 2100,
-        recooks: '1.4k recook',
+        recooks: '1.4k recook', recooksCount: 1400,
         time: '30 Menit',
         servings: '2 Porsi',
         difficulty: 'Mudah',
@@ -342,9 +487,18 @@ class MockData {
         isMyRecipe: true,
         publishedAgo: '1 minggu lalu',
         ingredients: [
-          Ingredient(id: '1', name: 'Nasi Jepang Hangat & Nori Bubuk', amount: '300 gram'),
-          Ingredient(id: '2', name: 'Paha Ayam Fillet (Marinasi Soy Sauce)', amount: '250 gram'),
-          Ingredient(id: '3', name: 'Mayones Jepang, Tobiko & Saus Sambal', amount: '5 sdm mayo + 2 sdm tobiko'),
+          Ingredient(
+              id: '1',
+              name: 'Nasi Jepang Hangat & Nori Bubuk',
+              amount: '300 gram'),
+          Ingredient(
+              id: '2',
+              name: 'Paha Ayam Fillet (Marinasi Soy Sauce)',
+              amount: '250 gram'),
+          Ingredient(
+              id: '3',
+              name: 'Mayones Jepang, Tobiko & Saus Sambal',
+              amount: '5 sdm mayo + 2 sdm tobiko'),
         ],
         steps: [
           CookingStep(
@@ -367,14 +521,14 @@ class MockData {
         title: 'Salmon Poke',
         description:
             'Semangkuk kesegaran salmon sashimi pilihan dengan saus ponzu wijen, alpukat matang, edamame, dan acar jahe.',
-        category: 'Japanese',
-        filterKey: 'asian healthy',
+        category: 'Healthy Diet',
+        filterKey: 'healthy',
         author: 'Maya Lin',
         authorAvatar: MockImages.chefKenjiAvatar,
         verified: false,
         likes: '1.8k',
         likesCount: 1800,
-        recooks: '640 recook',
+        recooks: '640 recook', recooksCount: 640,
         time: '20 Menit',
         servings: '2 Porsi',
         difficulty: 'Mudah',
@@ -382,9 +536,18 @@ class MockData {
         isFavorite: false,
         publishedAgo: '3 hari lalu',
         ingredients: [
-          Ingredient(id: '1', name: 'Salmon Sashimi Grade (Potong Dadu)', amount: '200 gram'),
-          Ingredient(id: '2', name: 'Alpukat Mentega, Edamame & Wakame', amount: '1 buah alpukat + 50g edamame'),
-          Ingredient(id: '3', name: 'Saus Shoyu, Minyak Wijen & Biji Wijen', amount: '3 sdm'),
+          Ingredient(
+              id: '1',
+              name: 'Salmon Sashimi Grade (Potong Dadu)',
+              amount: '200 gram'),
+          Ingredient(
+              id: '2',
+              name: 'Alpukat Mentega, Edamame & Wakame',
+              amount: '1 buah alpukat + 50g edamame'),
+          Ingredient(
+              id: '3',
+              name: 'Saus Shoyu, Minyak Wijen & Biji Wijen',
+              amount: '3 sdm'),
         ],
         steps: [
           CookingStep(
@@ -414,7 +577,7 @@ class MockData {
         verified: true,
         likes: '1.2k',
         likesCount: 1200,
-        recooks: '1.2k recook',
+        recooks: '1.2k recook', recooksCount: 1200,
         time: '45 Menit',
         servings: '4 Porsi',
         difficulty: 'Menengah',
@@ -422,20 +585,31 @@ class MockData {
         isFavorite: true,
         publishedAgo: '5 hari lalu',
         ingredients: [
-          Ingredient(id: '1', name: 'Daging Sapi Sengkel / Chuck (Potong Dadu)', amount: '400 gram'),
-          Ingredient(id: '2', name: 'Blok Roux Kari Jepang & Kentang', amount: '100g roux + 2 kentang'),
-          Ingredient(id: '3', name: 'Bawang Bombay Karamel & Apel Parut', amount: '2 bombay + 1/2 apel'),
+          Ingredient(
+              id: '1',
+              name: 'Daging Sapi Sengkel / Chuck (Potong Dadu)',
+              amount: '400 gram'),
+          Ingredient(
+              id: '2',
+              name: 'Blok Roux Kari Jepang & Kentang',
+              amount: '100g roux + 2 kentang'),
+          Ingredient(
+              id: '3',
+              name: 'Bawang Bombay Karamel & Apel Parut',
+              amount: '2 bombay + 1/2 apel'),
         ],
         steps: [
           CookingStep(
             id: '1',
             title: 'Menumis Bombay & Sapi',
-            description: 'Tumis bawang bombay hingga harum kecokelatan, masukkan daging sapi, rebus hingga empuk.',
+            description:
+                'Tumis bawang bombay hingga harum kecokelatan, masukkan daging sapi, rebus hingga empuk.',
           ),
           CookingStep(
             id: '2',
             title: 'Memasukkan Blok Kari',
-            description: 'Masukkan wortel dan kentang lunak, larutkan blok kari Jepang, masak hingga mengental harum.',
+            description:
+                'Masukkan wortel dan kentang lunak, larutkan blok kari Jepang, masak hingga mengental harum.',
           ),
         ],
       ),
@@ -452,7 +626,7 @@ class MockData {
         verified: true,
         likes: '890',
         likesCount: 890,
-        recooks: '890 recook',
+        recooks: '890 recook', recooksCount: 890,
         time: '25 Menit',
         servings: '2 Porsi',
         difficulty: 'Mudah',
@@ -460,20 +634,31 @@ class MockData {
         isFavorite: true,
         publishedAgo: '4 hari lalu',
         ingredients: [
-          Ingredient(id: '1', name: 'Pasta Tagliatelle / Fettuccine', amount: '220 gram'),
-          Ingredient(id: '2', name: 'Heavy Cream, Jamur Champignon & Truffle', amount: '200ml krim + 1 sdm truffle'),
-          Ingredient(id: '3', name: 'Keju Parmesan Parut & Bawang Putih', amount: '50 gram'),
+          Ingredient(
+              id: '1',
+              name: 'Pasta Tagliatelle / Fettuccine',
+              amount: '220 gram'),
+          Ingredient(
+              id: '2',
+              name: 'Heavy Cream, Jamur Champignon & Truffle',
+              amount: '200ml krim + 1 sdm truffle'),
+          Ingredient(
+              id: '3',
+              name: 'Keju Parmesan Parut & Bawang Putih',
+              amount: '50 gram'),
         ],
         steps: [
           CookingStep(
             id: '1',
             title: 'Rebus Pasta Al Dente',
-            description: 'Rebus pasta dalam air mendidih bergaram. Sisihkan 100 ml air pasta.',
+            description:
+                'Rebus pasta dalam air mendidih bergaram. Sisihkan 100 ml air pasta.',
           ),
           CookingStep(
             id: '2',
             title: 'Saus Krim Truffle',
-            description: 'Tumis jamur dengan butter dan bawang putih, tuang cream dan truffle paste, aduk rata bersama pasta.',
+            description:
+                'Tumis jamur dengan butter dan bawang putih, tuang cream dan truffle paste, aduk rata bersama pasta.',
           ),
         ],
       ),
@@ -483,14 +668,14 @@ class MockData {
         title: 'Ayam Bakar Madu Pedas',
         description:
             'Ayam panggang bumbu rempah Nusantara dengan olesan madu hutan dan cabai merah yang terkaramelisasi sempurna.',
-        category: 'Asian Food',
-        filterKey: 'asian',
+        category: 'Nusantara',
+        filterKey: 'nusantara',
         author: 'Budi Santoso',
         authorAvatar: MockImages.budiSantosoAvatar,
         verified: true,
         likes: '2.4k',
         likesCount: 2400,
-        recooks: '2.4k recook',
+        recooks: '2.4k recook', recooksCount: 2400,
         time: '40 Menit',
         servings: '4 Porsi',
         difficulty: 'Menengah',
@@ -498,20 +683,31 @@ class MockData {
         isFavorite: false,
         publishedAgo: '3 hari lalu',
         ingredients: [
-          Ingredient(id: '1', name: 'Paha & Dada Ayam Negeri', amount: '800 gram (4 potong)'),
-          Ingredient(id: '2', name: 'Madu Murni, Kecap Manis & Sambal', amount: '4 sdm madu + 3 sdm kecap'),
-          Ingredient(id: '3', name: 'Bumbu Halus (Bawang, Kemiri, Cabai)', amount: '150 gram'),
+          Ingredient(
+              id: '1',
+              name: 'Paha & Dada Ayam Negeri',
+              amount: '800 gram (4 potong)'),
+          Ingredient(
+              id: '2',
+              name: 'Madu Murni, Kecap Manis & Sambal',
+              amount: '4 sdm madu + 3 sdm kecap'),
+          Ingredient(
+              id: '3',
+              name: 'Bumbu Halus (Bawang, Kemiri, Cabai)',
+              amount: '150 gram'),
         ],
         steps: [
           CookingStep(
             id: '1',
             title: 'Ungkep Ayam Bumbu Rempah',
-            description: 'Tumis bumbu halus, masukkan ayam dan air kelapa, ungkep hingga bumbu meresap dan matang.',
+            description:
+                'Tumis bumbu halus, masukkan ayam dan air kelapa, ungkep hingga bumbu meresap dan matang.',
           ),
           CookingStep(
             id: '2',
             title: 'Bakar Olesan Madu',
-            description: 'Panggang ayam sambil diolesi racikan madu dan mentega hingga berkilau harum kecokelatan.',
+            description:
+                'Panggang ayam sambil diolesi racikan madu dan mentega hingga berkilau harum kecokelatan.',
           ),
         ],
       ),
@@ -528,29 +724,43 @@ class MockData {
         verified: true,
         likes: '3.1k',
         likesCount: 3100,
-        recooks: '1.9k recook',
+        recooks: '1.9k recook', recooksCount: 1900,
         time: '30 Menit',
         servings: '2-3 Porsi',
         difficulty: 'Sedang',
         image: MockImages.salmonMentaiHero,
-        secondaryImages: [MockImages.salmonMentaiSub1, MockImages.salmonMentaiSub2],
+        secondaryImages: [
+          MockImages.salmonMentaiSub1,
+          MockImages.salmonMentaiSub2
+        ],
         isFavorite: true,
         publishedAgo: '1 hari lalu',
         ingredients: [
-          Ingredient(id: '1', name: 'Beras Jepang / Japonica Rice', amount: '300 gram'),
-          Ingredient(id: '2', name: 'Fillet Ikan Salmon Segar', amount: '200 gram (potong dadu)'),
-          Ingredient(id: '3', name: 'Mayones Kewpie & Tobiko', amount: '4 sdm mayo + 2 sdm tobiko'),
+          Ingredient(
+              id: '1',
+              name: 'Beras Jepang / Japonica Rice',
+              amount: '300 gram'),
+          Ingredient(
+              id: '2',
+              name: 'Fillet Ikan Salmon Segar',
+              amount: '200 gram (potong dadu)'),
+          Ingredient(
+              id: '3',
+              name: 'Mayones Kewpie & Tobiko',
+              amount: '4 sdm mayo + 2 sdm tobiko'),
         ],
         steps: [
           CookingStep(
             id: '1',
             title: 'Persiapan Nasi & Salmon',
-            description: 'Aduk nasi pulen hangat dengan furikake dan minyak wijen. Marinasi salmon dengan soy sauce.',
+            description:
+                'Aduk nasi pulen hangat dengan furikake dan minyak wijen. Marinasi salmon dengan soy sauce.',
           ),
           CookingStep(
             id: '2',
             title: 'Torch Saus Mentai',
-            description: 'Tata salmon di atas nasi, lapisi saus mentai tebal, torch hingga smoky kecokelatan.',
+            description:
+                'Tata salmon di atas nasi, lapisi saus mentai tebal, torch hingga smoky kecokelatan.',
           ),
         ],
       ),
@@ -567,7 +777,7 @@ class MockData {
         verified: false,
         likes: '950',
         likesCount: 950,
-        recooks: '410 recook',
+        recooks: '410 recook', recooksCount: 410,
         time: '35 Menit',
         servings: '3-4 Porsi',
         difficulty: 'Mudah',
@@ -576,20 +786,31 @@ class MockData {
         isMyRecipe: true,
         publishedAgo: '5 hari lalu',
         ingredients: [
-          Ingredient(id: '1', name: 'Tepung Protein Tinggi & Air Hangat', amount: '300g tepung + 190ml air'),
-          Ingredient(id: '2', name: 'Mozzarella & Beef Pepperoni', amount: '180g keju + 80g pepperoni'),
-          Ingredient(id: '3', name: 'Saus Tomat San Marzano & Basil', amount: '5 sdm saus'),
+          Ingredient(
+              id: '1',
+              name: 'Tepung Protein Tinggi & Air Hangat',
+              amount: '300g tepung + 190ml air'),
+          Ingredient(
+              id: '2',
+              name: 'Mozzarella & Beef Pepperoni',
+              amount: '180g keju + 80g pepperoni'),
+          Ingredient(
+              id: '3',
+              name: 'Saus Tomat San Marzano & Basil',
+              amount: '5 sdm saus'),
         ],
         steps: [
           CookingStep(
             id: '1',
             title: 'Membentuk Adonan Pizza',
-            description: 'Pipihkan adonan menggunakan jari dari tengah ke tepi agar pinggiran renyah berongga.',
+            description:
+                'Pipihkan adonan menggunakan jari dari tengah ke tepi agar pinggiran renyah berongga.',
           ),
           CookingStep(
             id: '2',
             title: 'Topping & Panggang Oven',
-            description: 'Oles saus tomat, tabur keju dan pepperoni. Panggang suhu 250°C selama 10-12 menit.',
+            description:
+                'Oles saus tomat, tabur keju dan pepperoni. Panggang suhu 250°C selama 10-12 menit.',
           ),
         ],
       ),
@@ -606,7 +827,7 @@ class MockData {
         verified: false,
         likes: '950',
         likesCount: 950,
-        recooks: '730 recook',
+        recooks: '730 recook', recooksCount: 730,
         time: '35 Menit',
         servings: '16 Buah',
         difficulty: 'Mudah',
@@ -614,20 +835,28 @@ class MockData {
         isFavorite: false,
         publishedAgo: '4 hari lalu',
         ingredients: [
-          Ingredient(id: '1', name: 'Daging Paha Ayam Giling & Udang', amount: '300g ayam + 150g udang'),
+          Ingredient(
+              id: '1',
+              name: 'Daging Paha Ayam Giling & Udang',
+              amount: '300g ayam + 150g udang'),
           Ingredient(id: '2', name: 'Kulit Dimsum Tipis', amount: '16 lembar'),
-          Ingredient(id: '3', name: 'Tapioka, Minyak Wijen & Saus Tiram', amount: '3 sdm tapioka + 2 sdm bumbu'),
+          Ingredient(
+              id: '3',
+              name: 'Tapioka, Minyak Wijen & Saus Tiram',
+              amount: '3 sdm tapioka + 2 sdm bumbu'),
         ],
         steps: [
           CookingStep(
             id: '1',
             title: 'Mencampur Adonan Isian',
-            description: 'Aduk rata ayam, udang, bawang putih, minyak wijen, putih telur, dan tapioka hingga kalis lengket.',
+            description:
+                'Aduk rata ayam, udang, bawang putih, minyak wijen, putih telur, dan tapioka hingga kalis lengket.',
           ),
           CookingStep(
             id: '2',
             title: 'Membungkus & Mengukus',
-            description: 'Isi kulit dimsum, lipat bergelombang, beri wortel parut di atasnya. Kukus 20 menit.',
+            description:
+                'Isi kulit dimsum, lipat bergelombang, beri wortel parut di atasnya. Kukus 20 menit.',
           ),
         ],
       ),
@@ -644,7 +873,7 @@ class MockData {
         verified: true,
         likes: '1.4k',
         likesCount: 1400,
-        recooks: '810 recook',
+        recooks: '810 recook', recooksCount: 810,
         time: '20 Menit',
         servings: '2 Porsi',
         difficulty: 'Mudah',
@@ -653,19 +882,27 @@ class MockData {
         publishedAgo: 'Kemarin',
         ingredients: [
           Ingredient(id: '1', name: 'Spaghetti Bronze-Die', amount: '200 gram'),
-          Ingredient(id: '2', name: 'Kuning Telur & Keju Pecorino Romano', amount: '3 kuning telur + 60g keju'),
-          Ingredient(id: '3', name: 'Smoked Beef / Guanciale & Lada Hitam', amount: '100 gram'),
+          Ingredient(
+              id: '2',
+              name: 'Kuning Telur & Keju Pecorino Romano',
+              amount: '3 kuning telur + 60g keju'),
+          Ingredient(
+              id: '3',
+              name: 'Smoked Beef / Guanciale & Lada Hitam',
+              amount: '100 gram'),
         ],
         steps: [
           CookingStep(
             id: '1',
             title: 'Goreng Crispy Daging Asap',
-            description: 'Goreng smoked beef tanpa minyak hingga crispy. Kocok telur dan keju di mangkuk.',
+            description:
+                'Goreng smoked beef tanpa minyak hingga crispy. Kocok telur dan keju di mangkuk.',
           ),
           CookingStep(
             id: '2',
             title: 'Emulsi Carbonara Tanpa Api',
-            description: 'Matikan kompor wajan, masukkan pasta hangat, tuang kocokan telur keju sambil diaduk cepat.',
+            description:
+                'Matikan kompor wajan, masukkan pasta hangat, tuang kocokan telur keju sambil diaduk cepat.',
           ),
         ],
       ),
@@ -682,7 +919,7 @@ class MockData {
         verified: false,
         likes: '1.9k',
         likesCount: 1900,
-        recooks: '520 recook',
+        recooks: '520 recook', recooksCount: 520,
         time: '30 Menit',
         servings: '2 Porsi',
         difficulty: 'Menengah',
@@ -690,87 +927,33 @@ class MockData {
         isFavorite: false,
         publishedAgo: '4 hari lalu',
         ingredients: [
-          Ingredient(id: '1', name: 'Telur Ayam Segar (Pisah Kuning & Putih)', amount: '2 butir besar'),
-          Ingredient(id: '2', name: 'Tepung Terigu & Matcha Uji Organik', amount: '35g tepung + 1 sdm matcha'),
-          Ingredient(id: '3', name: 'Susu Cair Full Cream & Gula Pasir', amount: '25ml susu + 30g gula'),
+          Ingredient(
+              id: '1',
+              name: 'Telur Ayam Segar (Pisah Kuning & Putih)',
+              amount: '2 butir besar'),
+          Ingredient(
+              id: '2',
+              name: 'Tepung Terigu & Matcha Uji Organik',
+              amount: '35g tepung + 1 sdm matcha'),
+          Ingredient(
+              id: '3',
+              name: 'Susu Cair Full Cream & Gula Pasir',
+              amount: '25ml susu + 30g gula'),
         ],
         steps: [
           CookingStep(
             id: '1',
             title: 'Kocok Meringue Stiff Peak',
-            description: 'Kocok putih telur dan gula hingga kaku mengkilap. Lipat lembut ke adonan matcha.',
+            description:
+                'Kocok putih telur dan gula hingga kaku mengkilap. Lipat lembut ke adonan matcha.',
           ),
           CookingStep(
             id: '2',
             title: 'Panggang Pan Tutup',
-            description: 'Sendokkan adonan tinggi di wajan anti-lengket api kecil, tutup 4 menit per sisi hingga matang fluffy.',
+            description:
+                'Sendokkan adonan tinggi di wajan anti-lengket api kecil, tutup 4 menit per sisi hingga matang fluffy.',
           ),
         ],
-      ),
-    ];
-  }
-
-  static List<AdminUser> getInitialUsers() {
-    return [
-      AdminUser(
-        id: '1',
-        code: '#USR-1021',
-        name: 'Sarah Michaels',
-        email: 'sarah.m@gmail.com',
-        avatar: MockImages.sarahMichaelsAvatar,
-        status: 'Aktif',
-        role: 'Kreator',
-        registeredDate: '12 Mei 2024',
-      ),
-      AdminUser(
-        id: '2',
-        code: '#USR-1045',
-        name: 'Budi Santoso',
-        email: 'budi.s@outlook.com',
-        avatar: MockImages.budiSantosoAvatar,
-        status: 'Aktif',
-        role: 'Kreator',
-        registeredDate: '18 Mei 2024',
-      ),
-      AdminUser(
-        id: '3',
-        code: '#USR-1090',
-        name: 'Chef Kenji',
-        email: 'kenji.food@kitchen.id',
-        avatar: MockImages.chefKenjiAvatar,
-        status: 'Aktif',
-        role: 'Kreator',
-        registeredDate: '01 Jun 2024',
-      ),
-      AdminUser(
-        id: '4',
-        code: '#USR-1132',
-        name: 'Rian Pratama',
-        email: 'rian99@spam.xyz',
-        avatar: MockImages.budiSantosoAvatar,
-        status: 'Ditangguhkan',
-        role: 'Pengguna',
-        registeredDate: '15 Jun 2024',
-      ),
-      AdminUser(
-        id: '5',
-        code: '#USR-1188',
-        name: 'Dewi Lestari',
-        email: 'dewi.lestari@gmail.com',
-        avatar: MockImages.sarahMichaelsAvatar,
-        status: 'Baru',
-        role: 'Kreator',
-        registeredDate: '20 Jun 2024',
-      ),
-      AdminUser(
-        id: '6',
-        code: '#ADM-0042',
-        name: 'Andi Wijaya',
-        email: 'andi.w@kuliner.id',
-        avatar: MockImages.adminHeadChef,
-        status: 'Aktif',
-        role: 'Admin',
-        registeredDate: '05 Jan 2024',
       ),
     ];
   }
